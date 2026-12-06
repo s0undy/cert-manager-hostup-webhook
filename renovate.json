@@ -27,6 +27,18 @@
     {
       "matchPackageNames": ["github.com/cert-manager/cert-manager"],
       "groupName": "cert-manager"
+    },
+    {
+      "description": "Bump the go directive, which CI's setup-go reads",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Keep go.mod, mise.toml and the Dockerfile on one Go",
+      "matchDepNames": ["go", "golang"],
+      "groupName": "Go"
     }
   ]
 }

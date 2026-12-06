@@ -184,6 +184,10 @@ func TestErrors(t *testing.T) {
 				apiErr.RequestID != tt.wantReq {
 				t.Errorf("err = %+v", apiErr)
 			}
+			if got, want := errors.Is(err, ErrZoneNotFound),
+				tt.wantCode == "dns_zone_not_found"; got != want {
+				t.Errorf("errors.Is(err, ErrZoneNotFound) = %v", got)
+			}
 		})
 	}
 }

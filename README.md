@@ -60,8 +60,10 @@ More in [Installation](docs/installation.md) and
 ## Before you deploy
 
 Read [Limitations](docs/limitations.md): Hostup allows 300 API requests per
-5 minutes per key (about 60 challenges), and the chart lets the webhook read
-the named API key Secrets in every namespace.
+5 minutes per key (about 100 challenges), and the webhook reads the named
+API key Secrets only in the namespaces in `secretNamespaces` (by default
+cert-manager's), so an Issuer in another namespace needs its namespace
+added there.
 
 ## Development
 

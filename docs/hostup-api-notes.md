@@ -77,12 +77,22 @@ zone.
 
 ## Propagation
 
-Measured once, 2026-12-06, on `josefssonit.eu` (delegated to Hostup's
-nameservers):
+Measured on `josefssonit.eu` (delegated to Hostup's nameservers), timed
+from when the API call returned. The five timed runs polled both
+nameservers directly about every half second:
 
-- A new TXT record (TTL 60) was served by both nameservers 15 s after the
-  create call returned.
-- After deletion it was gone from both within 10 s.
+| When (UTC)       | Served after (primary / secondary) | Gone after (primary / secondary) |
+| ---------------- | ---------------------------------- | -------------------------------- |
+| 2026-12-06       | 15 s / 15 s                        | within 10 s                      |
+| 2026-12-06 17:11 | 6.8 s / 6.8 s                      | 11.5 s / 11.5 s                  |
+| 2026-12-06 17:12 | 10.9 s / 10.9 s                    | 6.7 s / 0.5 s                    |
+| 2026-12-06 17:12 | 10.5 s / 11.0 s                    | 10.4 s / 10.9 s                  |
+| 2026-12-06 17:13 | 8.4 s / 8.4 s                      | 13.1 s / 13.1 s                  |
+| 2026-12-06 17:14 | 8.8 s / 8.8 s                      | 11.0 s / 11.0 s                  |
+
+A new TXT record (TTL 60) was served by both nameservers 7–15 s after the
+create call returned, and gone from both 1–13 s after deletion. All runs
+were on a Sunday; none at a busy hour yet.
 
 ## Not verified
 
@@ -90,8 +100,8 @@ nameservers):
   to curl); everything above comes from the HTML docs and live tests.
 - The record update (`PUT`) endpoint and the pagination concept page. The
   webhook does not use them.
-- Zone layouts not yet tested: [#4](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/4). Repeating the propagation
-  measurement: [#6](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/6).
+- Zone layouts not yet tested: [#4](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/4). Propagation at a busy
+  hour: [#6](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/6).
 
 ## Sources
 

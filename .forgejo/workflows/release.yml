@@ -4,15 +4,17 @@ on:
   push:
     tags: ["v*"]
 
+env:
+  REGISTRY_HOST: git.josefssonit.se
+  OWNER: s0undy
+  IMAGE: git.josefssonit.se/s0undy/cert-manager-hostup-webhook
+  CHART_REPO: https://git.josefssonit.se/api/packages/s0undy/helm
+
 jobs:
-  release:
+  image:
     # Builds images, so it needs a Docker daemon. The runners are amd64 with
     # no QEMU; the Dockerfile cross-compiles, so arm64 needs no emulation.
     runs-on: dind
-    env:
-      REGISTRY_HOST: git.josefssonit.se
-      OWNER: s0undy
-      IMAGE: git.josefssonit.se/s0undy/cert-manager-hostup-webhook
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v7
@@ -26,12 +28,31 @@ jobs:
           # A Forgejo access token with write:package.
           password: ${{ secrets.RELEASE_TOKEN }}
       - name: Build and push image
+        # The SBOM scanner runs on the build platform, so it needs no
+        # emulation either.
         run: >
           docker buildx build --platform linux/amd64,linux/arm64 --push
+          --sbom=true --provenance=mode=max
           -t "$IMAGE:$GITHUB_REF_NAME" -t "$IMAGE:latest" .
+
+  publish:
+    # Runs after the image exists, in an image that has curl, git and node;
+    # the dind runner's image promises none of them.
+    needs: image
+    runs-on: docker
+    container:
+      image: node:24-trixie
+    steps:
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v7
+        with:
+          # The release notes list the commits since the previous tag.
+          fetch-depth: 0
       - name: Set up Helm
         uses: https://github.com/azure/setup-helm@v5
       - name: Package and publish chart
+        # Uploading a version that exists replaces it (Forgejo answers 201,
+        # not 409), so a re-run republishes the chart built from the tag.
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
           ACTOR: ${{ github.actor }}
@@ -42,3 +63,9 @@ jobs:
           curl --fail-with-body --user "$ACTOR:$TOKEN" -X POST \
             --upload-file "_out/cert-manager-hostup-webhook-$version.tgz" \
             "https://$REGISTRY_HOST/api/packages/$OWNER/helm/api/charts"
+      - name: Create release
+        env:
+          API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
+          # The automatic token can write to the repository on a push.
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .forgejo/scripts/create-release.sh "$GITHUB_REF_NAME"

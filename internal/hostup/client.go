@@ -61,6 +61,11 @@ func (e *Error) Error() string {
 		e.Status, e.Code, e.Detail, e.RequestID)
 }
 
+// Is makes a dns_zone_not_found error match ErrZoneNotFound.
+func (e *Error) Is(target error) bool {
+	return target == ErrZoneNotFound && e.Code == "dns_zone_not_found"
+}
+
 // FindZone returns the zone named name, or ErrZoneNotFound if the API key
 // cannot see it.
 func (c *Client) FindZone(ctx context.Context, name string) (*Zone, error) {

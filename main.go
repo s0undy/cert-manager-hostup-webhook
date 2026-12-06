@@ -42,6 +42,7 @@ type hostupSolver struct {
 	client kubernetes.Interface
 	// baseURL overrides the Hostup API URL in tests.
 	baseURL string
+	zones   zoneCache
 }
 
 var _ webhook.Solver = (*hostupSolver)(nil)
@@ -84,6 +85,7 @@ func (s *hostupSolver) Present(ch *v1alpha1.ChallengeRequest) error {
 	}
 	if _, err := api.CreateTXT(ctx, zoneID, name, ch.Key,
 		cfg.TTL); err != nil {
+		s.forgetZone(zoneID, err)
 		return fmt.Errorf("creating TXT record %s: %w", ch.ResolvedFQDN, err)
 	}
 	return nil
@@ -112,6 +114,7 @@ func (s *hostupSolver) CleanUp(ch *v1alpha1.ChallengeRequest) error {
 	}
 	recs, err := api.ListTXT(ctx, zoneID, name)
 	if err != nil {
+		s.forgetZone(zoneID, err)
 		return fmt.Errorf("listing TXT records %s: %w", ch.ResolvedFQDN, err)
 	}
 	for _, r := range recs {
@@ -119,6 +122,7 @@ func (s *hostupSolver) CleanUp(ch *v1alpha1.ChallengeRequest) error {
 			continue
 		}
 		if err := api.DeleteRecord(ctx, zoneID, r.ID); err != nil {
+			s.forgetZone(zoneID, err)
 			return fmt.Errorf("deleting TXT record %s (%s): %w",
 				ch.ResolvedFQDN, r.ID, err)
 		}
@@ -144,7 +148,11 @@ func (s *hostupSolver) prepare(
 	if err != nil {
 		return nil, "", "", err
 	}
-	zoneName := strings.TrimSuffix(ch.ResolvedZone, ".")
+	zoneName := strings.ToLower(strings.TrimSuffix(ch.ResolvedZone, "."))
+	cacheKey := newZoneCacheKey(key, zoneName)
+	if id, ok := s.zones.get(cacheKey, time.Now()); ok {
+		return api, id, name, nil
+	}
 	zone, err := api.FindZone(ctx, zoneName)
 	if errors.Is(err, hostup.ErrZoneNotFound) {
 		return nil, "", "", fmt.Errorf("finding zone %s (is the API key "+
@@ -153,7 +161,16 @@ func (s *hostupSolver) prepare(
 	if err != nil {
 		return nil, "", "", fmt.Errorf("finding zone %s: %w", zoneName, err)
 	}
+	s.zones.put(cacheKey, zone.ID, time.Now())
 	return api, zone.ID, name, nil
+}
+
+// forgetZone drops a cached zone ID that the API no longer knows, so that
+// cert-manager's retry looks the zone up again.
+func (s *hostupSolver) forgetZone(zoneID string, err error) {
+	if errors.Is(err, hostup.ErrZoneNotFound) {
+		s.zones.forget(zoneID)
+	}
 }
 
 func (s *hostupSolver) apiKey(

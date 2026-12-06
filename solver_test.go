@@ -2,12 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	extapi "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -83,8 +85,10 @@ func TestLoadConfig(t *testing.T) {
 type fakeHostup struct {
 	mu      sync.Mutex
 	zone    string
+	zoneID  string
 	records map[string]hostup.Record
 	nextID  int
+	lookups int
 }
 
 func (f *fakeHostup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -95,12 +99,13 @@ func (f *fakeHostup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, `{"status":401,"code":"unauthorized"}`)
 		return
 	}
-	recordsPath := "/dns-zones/zone_1/records"
+	recordsPath := "/dns-zones/" + f.zoneID + "/records"
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/dns-zones":
+		f.lookups++
 		data := []hostup.Zone{}
 		if strings.EqualFold(r.URL.Query().Get("name"), f.zone) {
-			data = append(data, hostup.Zone{ID: "zone_1", Name: f.zone})
+			data = append(data, hostup.Zone{ID: f.zoneID, Name: f.zone})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": data})
 	case r.Method == http.MethodGet && r.URL.Path == recordsPath:
@@ -131,6 +136,10 @@ func (f *fakeHostup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		strings.HasPrefix(r.URL.Path, recordsPath+"/"):
 		delete(f.records, strings.TrimPrefix(r.URL.Path, recordsPath+"/"))
 		w.WriteHeader(http.StatusNoContent)
+	case strings.HasPrefix(r.URL.Path, "/dns-zones/"):
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = fmt.Fprint(w,
+			`{"status":404,"code":"dns_zone_not_found"}`)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -147,6 +156,19 @@ func (f *fakeHostup) fqdn(name string) string {
 	return name + "." + f.zone
 }
 
+// setZoneID simulates the zone being deleted and created again.
+func (f *fakeHostup) setZoneID(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.zoneID = id
+}
+
+func (f *fakeHostup) lookupCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.lookups
+}
+
 func (f *fakeHostup) values() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -161,6 +183,7 @@ func newTestSolver(t *testing.T) (*hostupSolver, *fakeHostup) {
 	t.Helper()
 	api := &fakeHostup{
 		zone:    "example.com",
+		zoneID:  "zone_1",
 		records: map[string]hostup.Record{},
 	}
 	srv := httptest.NewServer(api)
@@ -273,5 +296,69 @@ func TestCleanUpErrors(t *testing.T) {
 	if err := s.CleanUp(ch); err == nil ||
 		!strings.Contains(err.Error(), "401 unauthorized") {
 		t.Errorf("invalid key: err = %v", err)
+	}
+}
+
+func TestZoneCaching(t *testing.T) {
+	s, api := newTestSolver(t)
+	a, b := challenge("key-a"), challenge("key-b")
+	b.ResolvedZone = "Example.COM."
+
+	for _, ch := range []*v1alpha1.ChallengeRequest{a, b} {
+		if err := s.Present(ch); err != nil {
+			t.Fatalf("Present(%s): %v", ch.Key, err)
+		}
+		if err := s.CleanUp(ch); err != nil {
+			t.Fatalf("CleanUp(%s): %v", ch.Key, err)
+		}
+	}
+	if n := api.lookupCount(); n != 1 {
+		t.Errorf("zone lookups = %d, want 1", n)
+	}
+
+	ch := challenge("k")
+	ch.Config = &extapi.JSON{Raw: []byte(
+		`{"apiKeySecretRef":{"name":"hostup","key":"wrong-key"}}`)}
+	if err := s.Present(ch); err == nil {
+		t.Error("Present with another key used the cached zone")
+	}
+}
+
+func TestZoneCacheRecreatedZone(t *testing.T) {
+	s, api := newTestSolver(t)
+	ch := challenge("k")
+	if err := s.Present(ch); err != nil {
+		t.Fatal(err)
+	}
+
+	api.setZoneID("zone_2")
+	if err := s.CleanUp(ch); !errors.Is(err, hostup.ErrZoneNotFound) {
+		t.Fatalf("CleanUp with stale zone ID: err = %v, want "+
+			"ErrZoneNotFound", err)
+	}
+	if err := s.Present(ch); err != nil {
+		t.Fatalf("Present after the zone changed: %v", err)
+	}
+	if n := api.lookupCount(); n != 2 {
+		t.Errorf("zone lookups = %d, want 2", n)
+	}
+}
+
+func TestZoneCacheExpiry(t *testing.T) {
+	var c zoneCache
+	k := newZoneCacheKey("sk_live_test", "example.com")
+	now := time.Now()
+	c.put(k, "zone_1", now)
+	if id, ok := c.get(k, now.Add(zoneCacheTTL-time.Second)); !ok ||
+		id != "zone_1" {
+		t.Errorf("get before expiry = %q, %v", id, ok)
+	}
+	if _, ok := c.get(k, now.Add(zoneCacheTTL)); ok {
+		t.Error("get after expiry succeeded")
+	}
+	c.put(newZoneCacheKey("sk_live_test", "example.org"), "zone_2",
+		now.Add(zoneCacheTTL))
+	if len(c.entries) != 1 {
+		t.Errorf("entries = %v, want the expired one pruned", c.entries)
 	}
 }

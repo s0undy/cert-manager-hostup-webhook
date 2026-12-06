@@ -54,7 +54,10 @@ Both `Present` and `CleanUp`:
 3. Compute the record name relative to the zone: `ResolvedFQDN` minus
    `ResolvedZone`, lower-cased, trailing dots removed, `@` for the apex.
    Hostup expects relative names when creating records.
-4. Look the zone up by `ResolvedZone` with `GET /dns-zones?name=`.
+4. Look the zone up by `ResolvedZone` with `GET /dns-zones?name=`, unless
+   its ID is cached. IDs are cached per API key (by its SHA-256) and
+   lower-cased zone name for an hour, and dropped when the API answers
+   `dns_zone_not_found` for them, so the retry looks the zone up again.
 
 Then:
 
@@ -74,13 +77,12 @@ Each call is bounded by a 60 s context; the webhook library sets none.
 Left out to keep the code minimal; revisit if they turn out to matter.
 
 - **No retries in the client.** cert-manager retries failed Present and
-  CleanUp calls with backoff. Hostup's per-key limit (300 requests per
-  5 minutes) usually answers with 500 and no `Retry-After`, so a client
-  retry could not wait sensibly anyway. See [#3](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/3).
+  CleanUp calls with backoff (see
+  [Limitations](limitations.md#request-budget)). Hostup's per-key limit
+  (300 requests per 5 minutes) usually answers with 500 and no
+  `Retry-After`, so a client retry could not wait sensibly anyway.
 - **No zone-list paging.** Zones are looked up with `?name=`, which
   returns at most one.
-- **No zone caching.** Each call looks the zone up again: about 5 API
-  calls per challenge. See [#3](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/3).
 - **No zone override and no walking up labels.** For a domain hosted at
   Hostup, cert-manager's `ResolvedZone` (from the SOA lookup) equals
   Hostup's zone name. See [#4](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/4) for untested layouts.
@@ -120,12 +122,23 @@ Things in cert-manager/webhook-example that did not work as-is:
 - CI (`.forgejo/workflows/ci.yml`, runner `docker`): static analysis
   (golangci-lint and `go vet`, both also with the `conformance` tag), unit
   tests, license check, build, `helm lint`.
-- Release (`.forgejo/workflows/release.yml`, runner `dind`), on a `v*`
-  tag: pushes `git.josefssonit.se/s0undy/cert-manager-hostup-webhook:<tag>`
-  and `:latest` for amd64 and arm64, then packages the chart with
-  `--version <tag without v>` and `--app-version <tag>` and uploads it to
-  the Forgejo Helm registry. Needs a `RELEASE_TOKEN` secret with
-  `write:package`.
+- Release (`.forgejo/workflows/release.yml`), on a `v*` tag, in two jobs:
+  - `image` (runner `dind`) pushes
+    `git.josefssonit.se/s0undy/cert-manager-hostup-webhook:<tag>` and
+    `:latest` for amd64 and arm64, with SBOM (SPDX) and provenance (SLSA,
+    `mode=max`) attestations. Images are not signed.
+  - `publish` (runner `docker`, in `node:24-trixie`, which has the curl,
+    git and node it uses) packages the chart with
+    `--version <tag without v>` and `--app-version <tag>`, uploads it to
+    the Forgejo Helm registry, then creates the Forgejo release with
+    `.forgejo/scripts/create-release.sh`. The release notes list the
+    commits since the previous tag, and serve as the changelog.
+
+  Pushing needs a `RELEASE_TOKEN` secret with `write:package`; the release
+  is created with the workflow's automatic token. Re-running the workflow
+  for a tag is safe: the image tags are pushed again, the registry
+  replaces an existing chart version (Forgejo answers 201, not 409), and
+  an existing release is left as it is.
 - Conformance (`.forgejo/workflows/conformance.yml`, runner `docker`),
   started by hand (`workflow_dispatch`): writes the test Secret from the
   `HOSTUP_TEST_API_KEY` secret (a `write:dns` key restricted to
@@ -134,6 +147,13 @@ Things in cert-manager/webhook-example that did not work as-is:
   from a checkout pulls the newest release's image, whatever the
   checkout's age.
 - To release: push a tag such as `v0.1.2`.
+- Dependencies are updated by the instance-wide Renovate
+  (`renovate.json`; see the Dependency Dashboard issue): Go modules, the
+  Dockerfile's pinned image digest, `mise.toml`, workflow actions and
+  images, and, through regex managers, golangci-lint in the `Makefile` and
+  the cert-manager version in `docs/requirements.md`. Go itself is bumped
+  in `go.mod` (whose `go` directive CI's `setup-go` reads), `mise.toml`
+  and the Dockerfile in one PR.
 
 ## Testing
 
