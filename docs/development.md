@@ -126,6 +126,10 @@ Things in cert-manager/webhook-example that did not work as-is:
   `--version <tag without v>` and `--app-version <tag>` and uploads it to
   the Forgejo Helm registry. Needs a `RELEASE_TOKEN` secret with
   `write:package`.
+- Conformance (`.forgejo/workflows/conformance.yml`, runner `docker`),
+  started by hand (`workflow_dispatch`): writes the test Secret from the
+  `HOSTUP_TEST_API_KEY` secret (a `write:dns` key restricted to
+  `josefssonit.eu`) and runs `make conformance` against that zone.
 - The chart in the repository has `appVersion: "latest"`, so installing
   from a checkout pulls the newest release's image, whatever the
   checkout's age.
@@ -142,15 +146,19 @@ Three layers, from cheapest to most realistic:
 2. **Conformance** (`make conformance`): cert-manager's DNS01 suite against
    the real API and real DNS. It sits behind the `conformance` build tag
    because cert-manager's test package panics at init without envtest
-   binaries. Needs `TEST_ZONE_NAME` and `testdata/hostup/secret.yaml`.
+   binaries, and runs in strict mode so the Extended tests run too. Needs
+   `TEST_ZONE_NAME` and `testdata/hostup/secret.yaml`.
    There is no Hostup sandbox, so use a zone and key reserved for testing.
-   Runs by hand only ([#7](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/7)).
+   Fails if any `cert-manager-dns01-tests` record is left in the zone
+   afterwards. Runs on demand in CI, not on every push.
 3. **End-to-end** on kind: cert-manager plus the chart, issuing a Let's
    Encrypt staging certificate. Not scripted yet ([#8](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/8)).
 
 Results for v0.1.1 on `josefssonit.eu` (Hostup nameservers):
 
-- Conformance (Basic and Extended) passed in about 41 s.
+- Conformance passed in about 41 s, but only Basic ran: Extended was
+  skipped because strict mode was off. With strict mode on (since
+  2026-12-06), Basic and Extended pass in about 44 s.
 - On kind with cert-manager v1.21.3, a staging certificate for
   `josefssonit.eu` and `*.josefssonit.eu` (two TXT records with the same
   name at once) reached `Ready`; both records were removed afterwards.
@@ -176,4 +184,7 @@ TEST_ZONE_NAME=example.com. make conformance
 ```
 
 The suite creates and deletes records under
-`cert-manager-dns01-tests.<zone>`.
+`cert-manager-dns01-tests.<zone>`, and the test fails if any are left.
+Delete leftovers by hand before the next run.
+
+In CI, run the Conformance workflow from the repository's Actions tab.

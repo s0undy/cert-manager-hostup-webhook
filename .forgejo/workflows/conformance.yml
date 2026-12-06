@@ -1,0 +1,40 @@
+name: Conformance
+
+# Runs against the real Hostup API and zone, so only on demand.
+on:
+  workflow_dispatch:
+
+jobs:
+  conformance:
+    runs-on: docker
+    container:
+      image: node:24-trixie
+    env:
+      TEST_ZONE_NAME: josefssonit.eu.
+    steps:
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v7
+      - name: Set up Go
+        uses: https://github.com/actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Write test Secret
+        env:
+          # A key with write:dns, restricted to the test zone.
+          HOSTUP_API_KEY: ${{ secrets.HOSTUP_TEST_API_KEY }}
+        run: |
+          if [ -z "$HOSTUP_API_KEY" ]; then
+            echo "HOSTUP_TEST_API_KEY is not set" >&2
+            exit 1
+          fi
+          cat > testdata/hostup/secret.yaml <<EOF
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: hostup-api-key
+          type: Opaque
+          stringData:
+            api-key: "$HOSTUP_API_KEY"
+          EOF
+      - name: Run conformance suite
+        run: make conformance

@@ -46,7 +46,7 @@ conformance: setup-envtest
 	TEST_ASSET_ETCD="$$assets/etcd" \
 	TEST_ASSET_KUBE_APISERVER="$$assets/kube-apiserver" \
 	TEST_ASSET_KUBECTL="$$assets/kubectl" \
-	$(GO) test -tags conformance -v -run TestRunsSuite .
+	$(GO) test -tags conformance -count=1 -v -run TestRunsSuite .
 
 .PHONY: clean
 clean:
