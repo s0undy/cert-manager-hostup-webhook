@@ -1,0 +1,34 @@
+{{- $name := include "cert-manager-hostup-webhook.fullname" . -}}
+{{- $secret := first .Values.secretNames -}}
+The Hostup DNS01 webhook is installed as {{ $name }}
+in namespace {{ .Release.Namespace }}.
+
+Next steps:
+
+1. Store the Hostup API key in the Issuer's namespace. For a ClusterIssuer
+   with a default cert-manager install:
+
+     kubectl -n {{ .Values.certManager.namespace }} \
+       create secret generic {{ $secret }} \
+       --from-literal=api-key='<HOSTUP_API_KEY>'
+
+   The webhook may only read Secrets named in secretNames:
+   {{ join ", " .Values.secretNames }}.
+
+2. Add the solver to an Issuer or ClusterIssuer:
+
+     solvers:
+       - dns01:
+           webhook:
+             groupName: {{ .Values.groupName }}
+             solverName: hostup
+             config:
+               apiKeySecretRef:
+                 name: {{ $secret }}
+                 key: api-key
+
+3. Request a Certificate and watch its Challenges:
+
+     kubectl get challenges -A
+
+Documentation: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook

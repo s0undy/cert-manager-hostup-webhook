@@ -19,6 +19,8 @@ certManager:
   namespace: cert-manager
   serviceAccountName: cert-manager
 
+replicaCount: 1
+
 image:
   repository: git.josefssonit.se/s0undy/cert-manager-hostup-webhook
   # Defaults to the chart's appVersion.
