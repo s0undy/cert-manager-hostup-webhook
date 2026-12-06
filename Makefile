@@ -1,7 +1,7 @@
 GO ?= $(shell which go)
 
-IMAGE_NAME := "cert-manager-hostup-webhook"
-IMAGE_TAG := "latest"
+IMAGE_NAME := cert-manager-hostup-webhook
+IMAGE_TAG := latest
 
 OUT := $(shell pwd)/_out
 
