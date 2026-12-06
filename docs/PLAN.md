@@ -6,8 +6,8 @@
   nameservers). Conformance passed in ~41 s; a Let's Encrypt staging
   certificate for `josefssonit.eu` and `*.josefssonit.eu` was issued on a
   kind cluster and both challenge records were cleaned up.
-- Stage 7: README and the CI/release workflows are written. Waiting on the
-  first push (CI run), a `RELEASE_TOKEN` secret, and a first tag.
+- Stage 7: README and the CI/release workflows are written; CI passed on
+  the first push to Forgejo (run 63). The first release is `v0.1.0`.
 
 Deliberate departures from the stages below, to keep the code minimal:
 
@@ -188,7 +188,7 @@ Goal: others can install and maintain it.
 
 - [x] README covers creating the key (scopes plus zone restriction), the
       Secret, an Issuer example, and troubleshooting by error code.
-- [ ] CI runs lint and unit tests, and builds and pushes the image.
+- [x] CI runs lint and unit tests, and builds and pushes the image.
       Conformance tests run only when started by hand, with secrets.
 - [ ] A tagged release exists.
 
