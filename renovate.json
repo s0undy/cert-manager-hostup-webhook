@@ -2,5 +2,31 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "semanticCommitType": "chore",
-  "postUpdateOptions": ["gomodTidy"]
+  "postUpdateOptions": ["gomodTidy"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^docs/requirements\\.md$/"],
+      "matchStrings": [
+        "tested against \\*\\*cert-manager (?<currentValue>v\\d+\\.\\d+\\.\\d+)\\*\\*"
+      ],
+      "depNameTemplate": "github.com/cert-manager/cert-manager",
+      "datasourceTemplate": "go"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": [
+        "golangci-lint/v2/cmd/golangci-lint@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "github.com/golangci/golangci-lint/v2",
+      "datasourceTemplate": "go"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchPackageNames": ["github.com/cert-manager/cert-manager"],
+      "groupName": "cert-manager"
+    }
+  ]
 }
