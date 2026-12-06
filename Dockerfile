@@ -23,4 +23,6 @@ COPY --from=build_deps /etc/ssl/certs/ca-certificates.crt \
 
 COPY --from=build /workspace/webhook /usr/local/bin/webhook
 
+USER 65532:65532
+
 ENTRYPOINT ["webhook"]

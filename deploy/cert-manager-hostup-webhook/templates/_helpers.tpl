@@ -46,3 +46,30 @@ Create chart name and version as used by the chart label.
 {{- define "cert-manager-hostup-webhook.servingCertificate" -}}
 {{ printf "%s-webhook-tls" (include "cert-manager-hostup-webhook.fullname" .) }}
 {{- end -}}
+
+{{- define "cert-manager-hostup-webhook.labels" -}}
+app: {{ include "cert-manager-hostup-webhook.name" . }}
+chart: {{ include "cert-manager-hostup-webhook.chart" . }}
+release: {{ .Release.Name }}
+heritage: {{ .Release.Service }}
+{{- end -}}
+
+{{- define "cert-manager-hostup-webhook.secretReaderRules" -}}
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    resourceNames:
+{{ toYaml .Values.secretNames | indent 6 }}
+    verbs:
+      - get
+{{- end -}}
+
+{{- define "cert-manager-hostup-webhook.subjects" -}}
+subjects:
+  - apiGroup: ""
+    kind: ServiceAccount
+    name: {{ include "cert-manager-hostup-webhook.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end -}}

@@ -13,7 +13,13 @@ Next steps:
        --from-literal=api-key='<HOSTUP_API_KEY>'
 
    The webhook may only read Secrets named in secretNames:
-   {{ join ", " .Values.secretNames }}.
+   {{ join ", " .Values.secretNames }},
+{{- if .Values.clusterWideSecretAccess }}
+   in any namespace.
+{{- else }}
+   in the namespaces in secretNamespaces:
+   {{ join ", " (.Values.secretNamespaces | default (list .Values.certManager.namespace)) }}.
+{{- end }}
 
 2. Add the solver to an Issuer or ClusterIssuer:
 

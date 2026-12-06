@@ -89,44 +89,62 @@ subjects:
     kind: ServiceAccount
     name: {{ .Values.certManager.serviceAccountName }}
     namespace: {{ .Values.certManager.namespace }}
+{{- $labels := include "cert-manager-hostup-webhook.labels" . }}
+{{- $fullname := include "cert-manager-hostup-webhook.fullname" . }}
+{{- $name := printf "%s:secret-reader" $fullname }}
+{{- $rules := include "cert-manager-hostup-webhook.secretReaderRules" . }}
+{{- $subjects := include "cert-manager-hostup-webhook.subjects" . }}
+{{- if .Values.clusterWideSecretAccess }}
 ---
-# Grant the webhook read access to the Secrets holding Hostup API keys,
-# in the namespaces of the Issuers (or cert-manager's cluster resource
-# namespace for ClusterIssuers) that reference them.
+# Grant the webhook read access to the Secrets holding Hostup API keys in
+# every namespace.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "cert-manager-hostup-webhook.fullname" . }}:secret-reader
+  name: {{ $name }}
   labels:
-    app: {{ include "cert-manager-hostup-webhook.name" . }}
-    chart: {{ include "cert-manager-hostup-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
-rules:
-  - apiGroups:
-      - ""
-    resources:
-      - secrets
-    resourceNames:
-{{ toYaml .Values.secretNames | indent 6 }}
-    verbs:
-      - get
+{{ $labels | indent 4 }}
+{{ $rules }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ include "cert-manager-hostup-webhook.fullname" . }}:secret-reader
+  name: {{ $name }}
   labels:
-    app: {{ include "cert-manager-hostup-webhook.name" . }}
-    chart: {{ include "cert-manager-hostup-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+{{ $labels | indent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: {{ include "cert-manager-hostup-webhook.fullname" . }}:secret-reader
-subjects:
-  - apiGroup: ""
-    kind: ServiceAccount
-    name: {{ include "cert-manager-hostup-webhook.fullname" . }}
-    namespace: {{ .Release.Namespace }}
+  name: {{ $name }}
+{{ $subjects }}
+{{- else }}
+{{- $namespaces := .Values.secretNamespaces
+	| default (list .Values.certManager.namespace) }}
+{{- range $namespaces }}
+---
+# Grant the webhook read access to the Secrets holding Hostup API keys in
+# a namespace where Issuers (or, for ClusterIssuers, cert-manager's cluster
+# resource namespace) reference them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ . | quote }}
+  labels:
+{{ $labels | indent 4 }}
+{{ $rules }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ . | quote }}
+  labels:
+{{ $labels | indent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+{{ $subjects }}
+{{- end }}
+{{- end }}

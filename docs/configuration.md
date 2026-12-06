@@ -26,13 +26,15 @@ its SOA lookup), so it must match the zone's name in Hostup.
 | --- | --- | --- |
 | `groupName` | `acme.josefssonit.eu` | API group the webhook serves; Issuers reference it. Leave it as is. |
 | `secretNames` | `[hostup-api-key]` | Names of the Secrets the webhook may read. Add every `apiKeySecretRef.name` you use. |
+| `secretNamespaces` | `[]` | Namespaces in which it may read them: those of your Issuers, and cert-manager's cluster resource namespace for ClusterIssuers. Each must exist before install. Empty means `certManager.namespace`. |
+| `clusterWideSecretAccess` | `false` | Let it read `secretNames` in every namespace instead of only `secretNamespaces`. |
 | `certManager.namespace` | `cert-manager` | Namespace cert-manager runs in, so it may call the webhook. |
 | `certManager.serviceAccountName` | `cert-manager` | cert-manager's service account. |
 | `replicaCount` | `1` | Webhook replicas. |
 | `image.repository` | `git.josefssonit.se/s0undy/cert-manager-hostup-webhook` | Image to run. |
 | `image.tag` | `""` | Image tag; defaults to the chart's `appVersion`. |
 | `image.pullPolicy` | `IfNotPresent` | |
-| `service.type` / `service.port` | `ClusterIP` / `443` | Service cert-manager reaches the webhook through. |
+| `service.type` / `service.port` | `ClusterIP` / `443` | Service cert-manager reaches the webhook through. The container listens on 8443. |
 | `resources` | `{}` | Pod resources. |
 | `nodeSelector`, `tolerations`, `affinity` | empty | Pod scheduling. |
 | `nameOverride`, `fullnameOverride` | `""` | Resource naming. |

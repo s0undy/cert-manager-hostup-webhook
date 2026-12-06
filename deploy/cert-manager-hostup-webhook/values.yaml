@@ -15,6 +15,16 @@ groupName: acme.josefssonit.eu
 secretNames:
   - hostup-api-key
 
+# Namespaces in which the webhook may read those Secrets: those of the
+# Issuers that use it, and cert-manager's cluster resource namespace for
+# ClusterIssuers. Each must exist before install. Empty means
+# certManager.namespace.
+secretNamespaces: []
+
+# Allow reading secretNames in every namespace instead of only
+# secretNamespaces.
+clusterWideSecretAccess: false
+
 certManager:
   namespace: cert-manager
   serviceAccountName: cert-manager

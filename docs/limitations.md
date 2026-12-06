@@ -42,10 +42,9 @@ pending challenge adds one TXT record until it is cleaned up.
 
 ## Secret access
 
-The chart lets the webhook read Secrets with the names in `secretNames` in
-**every** namespace, not only where Issuers live ([#14](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/14)).
-
-## Container
-
-The image runs as root and the chart sets no security context
-([#13](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/13)).
+The webhook may read the Secrets named in `secretNames` only in the
+namespaces listed in `secretNamespaces` (by default cert-manager's). Each
+of those namespaces must exist before the chart is installed, and adding
+an Issuer in a new namespace means adding it to `secretNamespaces`.
+`clusterWideSecretAccess: true` avoids that, at the cost of letting the
+webhook read those names in every namespace.

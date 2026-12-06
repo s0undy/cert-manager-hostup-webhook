@@ -26,7 +26,10 @@ kubectl -n cert-manager create secret generic hostup-api-key \
 ```
 
 The webhook may only read Secrets whose names are listed in the chart's
-`secretNames` (default `hostup-api-key`).
+`secretNames` (default `hostup-api-key`), and only in the namespaces in
+`secretNamespaces` (default cert-manager's). For Issuers in other
+namespaces, list those namespaces too; see
+[Configuration](configuration.md#chart-values).
 
 ## 3. Configure an Issuer
 

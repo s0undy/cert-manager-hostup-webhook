@@ -17,7 +17,7 @@ Errors from Hostup include its error `code` and a `requestId`; quote the
 | `401 unauthorized` | The key is wrong, revoked or expired, or the request came from an IP the key does not allow. |
 | `403` | The key lacks the `write:dns` scope, or the zone is outside its DNS restriction. |
 | `429 rate_limit_exceeded`, or `500` under load | The key's budget of 300 requests per 5 minutes is used up. cert-manager retries with backoff. |
-| `reading secret ...: forbidden` | The Secret's name is missing from the chart's `secretNames`. |
+| `reading secret ...: forbidden` | The Secret's name is missing from the chart's `secretNames`, or its namespace from `secretNamespaces`. |
 | `secret ... has no value for key` | `apiKeySecretRef.key` does not match a key in the Secret. |
 | Challenge stuck on "propagation check failed" | The domain is not delegated to Hostup's nameservers (`dig NS <domain>`). |
 

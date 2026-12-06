@@ -95,8 +95,13 @@ Things in cert-manager/webhook-example that did not work as-is:
 - The commented config example used `v1alpha1.SecretKeySelector`, which
   does not exist in that package; the type is in
   `github.com/cert-manager/cert-manager/pkg/apis/meta/v1`.
-- The chart granted no permission to read Secrets. It now has a ClusterRole
-  limited to the names in `secretNames` (see [#14](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/14)).
+- The chart granted no permission to read Secrets. It now grants `get` on
+  the names in `secretNames`, through a Role in each namespace in
+  `secretNamespaces`, or a ClusterRole if `clusterWideSecretAccess` is set.
+- The image ran as root and the Deployment had no security context. The
+  image now runs as `65532`, the pod meets the `restricted` Pod Security
+  Standard (read-only root filesystem, no capabilities, `RuntimeDefault`
+  seccomp), and the server listens on 8443 since it cannot bind 443.
 - The Makefile rendered the chart with Helm 2 syntax (`--name`) and never
   created the `_out` directory.
 - `main_test.go` used a fake in-memory DNS server instead of the real
