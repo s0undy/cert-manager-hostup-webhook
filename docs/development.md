@@ -106,6 +106,8 @@ Things in cert-manager/webhook-example that did not work as-is:
   platform and set `GOOS`/`GOARCH`, and the final stage has no `RUN` step
   (the CA bundle is copied from the build stage). The CI runners are amd64
   with no QEMU, so any `RUN` in an arm64 stage would fail.
+- The final stage is `scratch`: the static binary and the CA bundle are
+  all it needs. There is no shell to `kubectl exec` into.
 - CI (`.forgejo/workflows/ci.yml`, runner `docker`): `gofmt`, `go vet`
   (with and without the `conformance` tag), unit tests, build, `helm lint`.
 - Release (`.forgejo/workflows/release.yml`, runner `dind`), on a `v*`
