@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/cert-manager/cert-manager/pkg/acme/webhook/apis/acme/v1alpha1"
 	"github.com/cert-manager/cert-manager/pkg/acme/webhook/cmd"
 	cmmeta "github.com/cert-manager/cert-manager/pkg/apis/meta/v1"
+	logf "github.com/cert-manager/cert-manager/pkg/logs"
 
 	"git.josefssonit.se/s0undy/cert-manager-hostup-webhook/internal/hostup"
 )
@@ -98,6 +100,13 @@ func (s *hostupSolver) CleanUp(ch *v1alpha1.ChallengeRequest) error {
 		return err
 	}
 	api, zoneID, name, err := s.prepare(ctx, ch, cfg)
+	if errors.Is(err, hostup.ErrZoneNotFound) {
+		// cert-manager keeps the Challenge's finalizer until CleanUp
+		// succeeds, so failing here would block it forever.
+		logf.Log.Error(err, "skipping cleanup, the TXT record may be "+
+			"left behind", "fqdn", ch.ResolvedFQDN)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -137,9 +146,12 @@ func (s *hostupSolver) prepare(
 	}
 	zoneName := strings.TrimSuffix(ch.ResolvedZone, ".")
 	zone, err := api.FindZone(ctx, zoneName)
-	if err != nil {
+	if errors.Is(err, hostup.ErrZoneNotFound) {
 		return nil, "", "", fmt.Errorf("finding zone %s (is the API key "+
 			"allowed to manage it?): %w", zoneName, err)
+	}
+	if err != nil {
+		return nil, "", "", fmt.Errorf("finding zone %s: %w", zoneName, err)
 	}
 	return api, zone.ID, name, nil
 }

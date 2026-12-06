@@ -21,6 +21,7 @@ Errors from Hostup include its error `code` and a `requestId`; quote the
 | `secret ... has no value for key` | `apiKeySecretRef.key` does not match a key in the Secret. |
 | Challenge stuck on "propagation check failed" | The domain is not delegated to Hostup's nameservers (`dig NS <domain>`). |
 
-A wrong key currently also shows the hint "is the API key allowed to manage
-it?", which only applies to a missing zone
-([#2](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/2)).
+If the zone is not found during cleanup, the webhook logs "skipping
+cleanup" and reports success, so the Challenge can be deleted. If the zone
+still exists in Hostup, delete the leftover `_acme-challenge` TXT record by
+hand.

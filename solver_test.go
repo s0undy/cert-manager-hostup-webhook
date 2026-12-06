@@ -167,7 +167,10 @@ func newTestSolver(t *testing.T) (*hostupSolver, *fakeHostup) {
 	t.Cleanup(srv.Close)
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "hostup", Namespace: "certs"},
-		Data:       map[string][]byte{"api-key": []byte("sk_live_test\n")},
+		Data: map[string][]byte{
+			"api-key":   []byte("sk_live_test\n"),
+			"wrong-key": []byte("sk_live_wrong"),
+		},
 	}
 	return &hostupSolver{
 		client:  fake.NewClientset(secret),
@@ -224,8 +227,18 @@ func TestPresentErrors(t *testing.T) {
 	ch.ResolvedZone = "other.com."
 	ch.ResolvedFQDN = "_acme-challenge.other.com."
 	if err := s.Present(ch); err == nil ||
-		!strings.Contains(err.Error(), "finding zone other.com") {
+		!strings.Contains(err.Error(), "finding zone other.com (is the "+
+			"API key allowed to manage it?)") {
 		t.Errorf("unknown zone: err = %v", err)
+	}
+
+	ch = challenge("k")
+	ch.Config = &extapi.JSON{Raw: []byte(
+		`{"apiKeySecretRef":{"name":"hostup","key":"wrong-key"}}`)}
+	if err := s.Present(ch); err == nil ||
+		!strings.Contains(err.Error(), "401 unauthorized") ||
+		strings.Contains(err.Error(), "allowed to manage") {
+		t.Errorf("invalid key: err = %v", err)
 	}
 
 	ch = challenge("k")
@@ -241,5 +254,24 @@ func TestPresentErrors(t *testing.T) {
 	if err := s.Present(ch); err == nil ||
 		!strings.Contains(err.Error(), `no value for key "nope"`) {
 		t.Errorf("missing secret key: err = %v", err)
+	}
+}
+
+func TestCleanUpErrors(t *testing.T) {
+	s, _ := newTestSolver(t)
+
+	ch := challenge("k")
+	ch.ResolvedZone = "other.com."
+	ch.ResolvedFQDN = "_acme-challenge.other.com."
+	if err := s.CleanUp(ch); err != nil {
+		t.Errorf("unknown zone: err = %v, want nil", err)
+	}
+
+	ch = challenge("k")
+	ch.Config = &extapi.JSON{Raw: []byte(
+		`{"apiKeySecretRef":{"name":"hostup","key":"wrong-key"}}`)}
+	if err := s.CleanUp(ch); err == nil ||
+		!strings.Contains(err.Error(), "401 unauthorized") {
+		t.Errorf("invalid key: err = %v", err)
 	}
 }
