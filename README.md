@@ -29,10 +29,9 @@ Releases publish the chart and a multi-arch (amd64, arm64) image to
 `git.josefssonit.se`. The chart's image tag defaults to the release.
 
 ```sh
-helm repo add hostup-webhook \
-	https://git.josefssonit.se/api/packages/s0undy/helm
-helm install hostup-webhook hostup-webhook/hostup-webhook \
-	--namespace cert-manager
+helm repo add s0undy https://git.josefssonit.se/api/packages/s0undy/helm
+helm install cert-manager-hostup-webhook \
+	s0undy/cert-manager-hostup-webhook --namespace cert-manager
 ```
 
 Chart values:

@@ -111,8 +111,8 @@ Goal: the project builds and the test command runs.
 
 - [x] Template copied in, module renamed (e.g.
       `github.com/<you>/cert-manager-webhook-hostup`).
-- [x] Chart renamed to `deploy/hostup-webhook`, `groupName` set to a domain
-      you own.
+- [x] Chart renamed to `deploy/cert-manager-hostup-webhook`, `groupName`
+      set to a domain you own.
 - [x] `example/` package and fake DNS server removed.
 - [x] Go version pinned with mise; Dockerfile's Go version matches `go.mod`.
 - [x] `go build ./...` and `go vet ./...` pass.

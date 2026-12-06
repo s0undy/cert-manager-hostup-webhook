@@ -28,4 +28,4 @@ jobs:
       - name: Set up Helm
         uses: https://github.com/azure/setup-helm@v5
       - name: Lint chart
-        run: helm lint deploy/hostup-webhook
+        run: helm lint deploy/cert-manager-hostup-webhook

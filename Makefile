@@ -10,7 +10,7 @@ OUT := $(shell pwd)/_out
 # FIXME: Required to set the environment variables below. Remove when fixed.
 ENVTEST_K8S_VERSION=1.35.0
 
-HELM_FILES := $(shell find deploy/hostup-webhook)
+HELM_FILES := $(shell find deploy/cert-manager-hostup-webhook)
 
 .PHONY: test
 test:
@@ -48,10 +48,10 @@ rendered-manifest.yaml: $(OUT)/rendered-manifest.yaml
 
 $(OUT)/rendered-manifest.yaml: $(HELM_FILES) | $(OUT)
 	helm template \
-	    hostup-webhook \
+	    cert-manager-hostup-webhook \
             --set image.repository=$(IMAGE_NAME) \
             --set image.tag=$(IMAGE_TAG) \
-            deploy/hostup-webhook > $@
+            deploy/cert-manager-hostup-webhook > $@
 
 $(OUT):
 	mkdir -p "$(OUT)"

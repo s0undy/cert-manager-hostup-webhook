@@ -37,8 +37,8 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          helm package deploy/hostup-webhook -d _out \
+          helm package deploy/cert-manager-hostup-webhook -d _out \
             --version "$version" --app-version "$GITHUB_REF_NAME"
           curl --fail-with-body --user "$ACTOR:$TOKEN" -X POST \
-            --upload-file "_out/hostup-webhook-$version.tgz" \
+            --upload-file "_out/cert-manager-hostup-webhook-$version.tgz" \
             "https://$REGISTRY_HOST/api/packages/$OWNER/helm/api/charts"
