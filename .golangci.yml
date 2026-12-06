@@ -1,0 +1,18 @@
+version: "2"
+
+run:
+  build-tags:
+    - conformance
+
+linters:
+  enable:
+    - lll
+    - misspell
+  settings:
+    lll:
+      line-length: 80
+      tab-width: 4
+
+formatters:
+  enable:
+    - gofumpt

@@ -7,9 +7,35 @@ OUT := $(shell pwd)/_out
 
 HELM_FILES := $(shell find deploy/cert-manager-hostup-webhook)
 
+GO_FUMPT = mvdan.cc/gofumpt@latest
+GO_LINT = github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+GO_LICENSE = github.com/google/go-licenses/v2@latest
+
+LICENSES_IGNORE_LIST = $(shell cat licenses/ignore-list.txt)
+
 .PHONY: test
 test:
 	$(GO) test ./...
+
+.PHONY: fmt
+fmt:
+	$(GO) run $(GO_FUMPT) -w .
+
+.PHONY: vet
+vet:
+	$(GO) vet ./... && $(GO) vet -tags conformance ./...
+
+.PHONY: lint
+lint:
+	$(GO) run $(GO_LINT) run --timeout 2m
+
+.PHONY: static-analysis
+static-analysis: lint vet
+
+.PHONY: license-check
+license-check:
+	$(GO) run $(GO_LICENSE) check --include_tests \
+		--ignore "$(LICENSES_IGNORE_LIST)" ./...
 
 # Runs cert-manager's DNS01 conformance suite against the real Hostup API.
 # Needs TEST_ZONE_NAME (e.g. example.com.) and testdata/hostup/secret.yaml.

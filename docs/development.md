@@ -11,6 +11,10 @@ Tools are pinned in `mise.toml` (`mise install`).
 
 ```shell
 make test                   # unit tests
+make static-analysis        # golangci-lint (gofumpt, lll 80, misspell)
+                            # and go vet, with and without `conformance`
+make fmt                    # gofumpt -w
+make license-check          # go-licenses; ignores licenses/ignore-list.txt
 make conformance            # cert-manager's DNS01 suite, real API; see below
 make build                  # container image for the local platform
 make build-multiarch \
@@ -108,8 +112,9 @@ Things in cert-manager/webhook-example that did not work as-is:
   with no QEMU, so any `RUN` in an arm64 stage would fail.
 - The final stage is `scratch`: the static binary and the CA bundle are
   all it needs. There is no shell to `kubectl exec` into.
-- CI (`.forgejo/workflows/ci.yml`, runner `docker`): `gofmt`, `go vet`
-  (with and without the `conformance` tag), unit tests, build, `helm lint`.
+- CI (`.forgejo/workflows/ci.yml`, runner `docker`): static analysis
+  (golangci-lint and `go vet`, both also with the `conformance` tag), unit
+  tests, license check, build, `helm lint`.
 - Release (`.forgejo/workflows/release.yml`, runner `dind`), on a `v*`
   tag: pushes `git.josefssonit.se/s0undy/cert-manager-hostup-webhook:<tag>`
   for amd64 and arm64, then packages the chart with
