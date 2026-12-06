@@ -1,4 +1,5 @@
 site_name: cert-manager Hostup Webhook
+site_url: https://pages.josefssonit.se/cert-manager-hostup-webhook/
 repo_url: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook
 
 theme:

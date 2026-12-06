@@ -5,8 +5,9 @@ webhook solver for [cert-manager](https://cert-manager.io) that publishes
 challenge records in [Hostup](https://hostup.se) DNS zones through the
 [Hostup API v2](https://developer.hostup.se/).
 
-The full documentation is in [docs/](docs/index.md); it can be built with
-`mkdocs build`.
+The full documentation is published at
+<https://pages.josefssonit.se/cert-manager-hostup-webhook/>. Its source is in
+[docs/](docs/index.md) and builds with `mkdocs build`.
 
 ## Quickstart
 
