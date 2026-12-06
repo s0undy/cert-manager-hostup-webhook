@@ -1,6 +1,6 @@
 module git.josefssonit.se/s0undy/cert-manager-hostup-webhook
 
-go 1.26.0
+go 1.27.4
 
 require (
 	github.com/cert-manager/cert-manager v1.21.3
