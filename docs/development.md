@@ -16,6 +16,8 @@ make static-analysis        # golangci-lint (gofumpt, lll 80, misspell)
 make fmt                    # gofumpt -w
 make license-check          # go-licenses; ignores licenses/ignore-list.txt
 make conformance            # cert-manager's DNS01 suite, real API; see below
+make e2e                    # staging certificate on kind, real API; see
+                            # Testing
 make build                  # container image for the local platform
 make build-multiarch \
   BUILD_FLAGS=--push        # amd64 + arm64; needs a buildx builder that
@@ -71,6 +73,8 @@ Then:
   exist, so it cannot confirm anything on its own.
 
 Each call is bounded by a 60 s context; the webhook library sets none.
+Each call logs one line with `dnsName`, `zone`, `fqdn` and its outcome
+(record IDs, or the error), and never the API key or `ch.Key`.
 
 ## Deliberate omissions
 
@@ -85,7 +89,7 @@ Left out to keep the code minimal; revisit if they turn out to matter.
   returns at most one.
 - **No zone override and no walking up labels.** For a domain hosted at
   Hostup, cert-manager's `ResolvedZone` (from the SOA lookup) equals
-  Hostup's zone name. See [#4](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/4) for untested layouts.
+  Hostup's zone name. See [#31](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/31) for untested layouts.
 - **No quote stripping on TXT values.** Hostup returns values exactly as
   sent, without quotes.
 
@@ -151,9 +155,9 @@ Things in cert-manager/webhook-example that did not work as-is:
   (`renovate.json`; see the Dependency Dashboard issue): Go modules, the
   Dockerfile's pinned image digest, `mise.toml`, workflow actions and
   images, and, through regex managers, golangci-lint in the `Makefile` and
-  the cert-manager version in `docs/requirements.md`. Go itself is bumped
-  in `go.mod` (whose `go` directive CI's `setup-go` reads), `mise.toml`
-  and the Dockerfile in one PR.
+  the cert-manager version in `docs/requirements.md` and `hack/e2e.sh`.
+  Go itself is bumped in `go.mod` (whose `go` directive CI's `setup-go`
+  reads), `mise.toml` and the Dockerfile in one PR.
 
 ## Testing
 
@@ -171,8 +175,23 @@ Three layers, from cheapest to most realistic:
    There is no Hostup sandbox, so use a zone and key reserved for testing.
    Fails if any `cert-manager-dns01-tests` record is left in the zone
    afterwards. Runs on demand in CI, not on every push.
-3. **End-to-end** on kind: cert-manager plus the chart, issuing a Let's
-   Encrypt staging certificate. Not scripted yet ([#8](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/8)).
+3. **End-to-end** (`make e2e`, `hack/e2e.sh`): on a throwaway kind
+   cluster with its own kubeconfig, installs cert-manager from
+   `oci://quay.io/jetstack/charts/cert-manager`, builds the image, loads
+   it with `kind load` and installs the chart with `image.pullPolicy=Never`.
+   It then issues a Let's Encrypt staging certificate for the zone apex
+   and its wildcard (two TXT records with the same name at once) and
+   checks that:
+   - no `_acme-challenge` record is left in the zone afterwards;
+   - an invalid key surfaces `401 unauthorized` with a `requestId` on the
+     Challenge;
+   - the webhook logs contain no `sk_live`/`sk_test`, and do contain the
+     Present and CleanUp lines.
+
+   The cluster is deleted afterwards, also on failure. It needs what the
+   conformance tests need (`TEST_ZONE_NAME`, `testdata/hostup/secret.yaml`)
+   plus docker, kind, kubectl, helm, curl and jq. Not run in CI: the
+   runners have no kind.
 
 Results for v0.1.1 on `josefssonit.eu` (Hostup nameservers):
 
@@ -184,6 +203,7 @@ Results for v0.1.1 on `josefssonit.eu` (Hostup nameservers):
   name at once) reached `Ready`; both records were removed afterwards.
 - Webhook logs contained no API key; an invalid key surfaced
   `401 unauthorized` with a `requestId` on the Challenge.
+- `make e2e` (2026-12-06, cert-manager v1.21.3) passed all its checks.
 
 ## References
 

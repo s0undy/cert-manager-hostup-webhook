@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-logr/logr/funcr"
 	corev1 "k8s.io/api/core/v1"
 	extapi "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -360,5 +361,89 @@ func TestZoneCacheExpiry(t *testing.T) {
 		now.Add(zoneCacheTTL))
 	if len(c.entries) != 1 {
 		t.Errorf("entries = %v, want the expired one pruned", c.entries)
+	}
+}
+
+func TestLogging(t *testing.T) {
+	s, _ := newTestSolver(t)
+	var lines []string
+	s.log = funcr.New(func(prefix, args string) {
+		lines = append(lines, args)
+	}, funcr.Options{})
+
+	ch := challenge("token-a")
+	ch.DNSName = "example.com"
+	if err := s.Present(ch); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CleanUp(ch); err != nil {
+		t.Fatal(err)
+	}
+	bad := challenge("token-b")
+	bad.Config = &extapi.JSON{Raw: []byte(
+		`{"apiKeySecretRef":{"name":"hostup","key":"wrong-key"}}`)}
+	if err := s.Present(bad); err == nil {
+		t.Fatal("Present with a wrong key succeeded")
+	}
+	gone := challenge("token-c")
+	gone.ResolvedZone = "other.com."
+	gone.ResolvedFQDN = "_acme-challenge.other.com."
+	if err := s.CleanUp(gone); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{
+		`"msg"="Present created the TXT record" "dnsName"="example.com" ` +
+			`"zone"="example.com." "fqdn"="_acme-challenge.example.com." ` +
+			`"recordID"="drr_1"`,
+		`"msg"="CleanUp deleted the matching TXT records" ` +
+			`"dnsName"="example.com" "zone"="example.com." ` +
+			`"fqdn"="_acme-challenge.example.com." "recordIDs"=["drr_1"]`,
+		`"msg"="Present failed" "error"="finding zone example.com: ` +
+			`hostup: 401 unauthorized`,
+		`"msg"="CleanUp skipped, the TXT record may be left behind" ` +
+			`"error"="finding zone other.com`,
+	}
+	if len(lines) != len(want) {
+		t.Fatalf("got %d log lines, want %d:\n%s", len(lines), len(want),
+			strings.Join(lines, "\n"))
+	}
+	for i, l := range lines {
+		if !strings.Contains(l, want[i]) {
+			t.Errorf("line %d = %s\nwant it to contain %s", i, l, want[i])
+		}
+		for _, secret := range []string{"sk_live", "token-"} {
+			if strings.Contains(l, secret) {
+				t.Errorf("line %d contains %q: %s", i, secret, l)
+			}
+		}
+	}
+}
+
+// With cnameStrategy: Follow, cert-manager resolves the CNAME and passes
+// its target as ResolvedFQDN, and the target's zone as ResolvedZone.
+func TestPresentFollowedCNAME(t *testing.T) {
+	s, api := newTestSolver(t)
+	ch := challenge("k")
+	ch.DNSName = "app.other.org"
+	ch.ResolvedFQDN = "_acme-challenge.app.example.com."
+	if err := s.Present(ch); err != nil {
+		t.Fatal(err)
+	}
+	api.mu.Lock()
+	var names []string
+	for _, r := range api.records {
+		names = append(names, r.Name)
+	}
+	api.mu.Unlock()
+	if len(names) != 1 || names[0] != "_acme-challenge.app.example.com" {
+		t.Errorf("record names = %v, want [_acme-challenge.app.example.com]",
+			names)
+	}
+	if err := s.CleanUp(ch); err != nil {
+		t.Fatal(err)
+	}
+	if got := api.values(); len(got) != 0 {
+		t.Errorf("after CleanUp: values = %v, want none", got)
 	}
 }

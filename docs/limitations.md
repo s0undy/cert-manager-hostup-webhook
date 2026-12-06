@@ -35,12 +35,16 @@ if the domain is delegated to Hostup's nameservers; see
 ## Zone layouts
 
 The zone is looked up by the zone cert-manager resolves, which works when
-the Hostup zone is the registered domain. Not tested yet
-([#4](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/4)):
+the Hostup zone is the registered domain; a certificate for the apex plus
+its wildcard is part of the end-to-end test. Not tested against the live
+API yet ([#31](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/31)):
 
-- internationalised (IDN) domains,
+- internationalised (IDN) domains: cert-manager passes punycode, and
+  Hostup says zone lookups accept both punycode and Unicode,
 - Hostup zones for a subdomain,
 - `_acme-challenge` CNAMEd into a Hostup zone (`cnameStrategy: Follow`).
+  cert-manager then passes the CNAME's target and its zone, which the
+  webhook uses like any other name.
 
 ## Propagation
 

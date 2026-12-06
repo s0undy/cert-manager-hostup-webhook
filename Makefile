@@ -48,6 +48,12 @@ conformance: setup-envtest
 	TEST_ASSET_KUBECTL="$$assets/kubectl" \
 	$(GO) test -tags conformance -count=1 -v -run TestRunsSuite .
 
+# Issues a Let's Encrypt staging certificate on a throwaway kind cluster,
+# against the real Hostup API. Same needs as conformance; see hack/e2e.sh.
+.PHONY: e2e
+e2e:
+	./hack/e2e.sh
+
 .PHONY: clean
 clean:
 	chmod -R u+w $(LOCALBIN) $(OUT) 2>/dev/null || true

@@ -1,7 +1,8 @@
 # Hostup API notes
 
-What the webhook relies on from the Hostup v2 DNS API: what the docs say,
-what was verified against the live API, and what is still unverified.
+What the webhook relies on from the Hostup v2 DNS API: what the docs and
+the OpenAPI spec say, what was verified against the live API, and what is
+still unverified.
 
 ## Overview (from the docs)
 
@@ -21,19 +22,47 @@ what was verified against the live API, and what is still unverified.
 - Rate limits: 300 requests per rolling 5 minutes per key; over it, most
   endpoints return `500 internal_error` (sometimes 429
   `API_KEY_RATE_LIMIT_EXCEEDED`) with no `Retry-After`, and the docs say
-  to wait five minutes. Per IP: 300 per minute and 2,500 per 15 minutes,
+  to wait five minutes. The spec says every 429 carries `Retry-After` and
+  `X-RateLimit-*` headers. Per IP: 300 per minute and 2,500 per 15 minutes,
   answered with 429 `rate_limit_exceeded` and `Retry-After`.
 
 Endpoints used:
 
 - Find a zone (`read:dns`): `GET /dns-zones?name=example.com`, take
-  `data[0].id`.
+  `data[0].id`. The zone list is paged by cursor (`limit` up to and by
+  default 1000, `hasMore`, `nextCursor`), but `name` returns only that
+  zone. Unicode and punycode forms of `name` both match; the zone's `name`
+  comes back in Unicode.
 - List TXT records (`read:dns`):
-  `GET /dns-zones/{id}/records?type=TXT&name=_acme-challenge`. Not paged.
+  `GET /dns-zones/{id}/records?type=TXT&name=_acme-challenge`. Not paged:
+  all records come in one response, including the SOA and apex NS records.
 - Create a record (`write:dns`): `POST /dns-zones/{id}/records` with
-  `{type, name, value, ttl}`; `name` is relative to the zone; 201.
+  `{type, name, value, ttl}`; `name` is relative to the zone; 201. `ttl`
+  defaults to 3600. TXT values are sent without quotes; the server adds
+  them and splits values longer than 255 characters into several strings.
 - Delete a record (`write:dns`):
   `DELETE /dns-zones/{id}/records/{recordId}`; 204.
+
+## Compared with the OpenAPI spec
+
+The spec (`https://developer.hostup.se/openapi.json`, `info.version`
+2.0.0) was read on 2026-12-06. It agrees with everything above and with
+the live tests below, with these additions and differences:
+
+- `DnsZone.recordCount` is an integer and optional; the live API returns
+  `null`.
+- `DELETE .../records/{id}` returns 204 also for a zone that is on another
+  account; an unknown zone ID returns 404 `dns_zone_not_found` (as seen
+  live). The webhook only deletes IDs it has just listed in the zone.
+- A key restricted to certain records sees only those records. The
+  webhook needs the key to see the `_acme-challenge` records it creates.
+- A 403 for a missing scope lists the scopes needed in `requiredScopes`.
+- The record update endpoint (`PUT .../records/{recordId}`) replaces the
+  whole record; a missing `name` means the apex and a missing `ttl` 3600.
+  The webhook does not use it.
+
+Drift is not detected automatically: the conformance suite and the e2e
+test, both run on demand, are what would catch an API change.
 
 ## Verified against the live API
 
@@ -96,11 +125,7 @@ were on a Sunday; none at a busy hour yet.
 
 ## Not verified
 
-- The OpenAPI spec (`https://developer.hostup.se/openapi.json` returned 403
-  to curl); everything above comes from the HTML docs and live tests.
-- The record update (`PUT`) endpoint and the pagination concept page. The
-  webhook does not use them.
-- Zone layouts not yet tested: [#4](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/4). Propagation at a busy
+- Zone layouts not yet tested: [#31](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/31). Propagation at a busy
   hour: [#6](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/6).
 
 ## Sources
@@ -114,3 +139,5 @@ were on a Sunday; none at a busy hour yet.
 - https://developer.hostup.se/concepts/versioning/
 - https://developer.hostup.se/concepts/rate-limits/
 - https://developer.hostup.se/concepts/errors/
+- https://developer.hostup.se/concepts/pagination/
+- https://developer.hostup.se/openapi.json

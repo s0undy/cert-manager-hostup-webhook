@@ -15,6 +15,15 @@
     },
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^hack/e2e\\.sh$/"],
+      "matchStrings": [
+        "CERT_MANAGER_VERSION=(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "github.com/cert-manager/cert-manager",
+      "datasourceTemplate": "go"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": ["/^Makefile$/"],
       "matchStrings": [
         "golangci-lint/v2/cmd/golangci-lint@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
