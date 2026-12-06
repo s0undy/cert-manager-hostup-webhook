@@ -1,0 +1,198 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	extapi "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
+
+	"github.com/cert-manager/cert-manager/pkg/acme/webhook"
+	"github.com/cert-manager/cert-manager/pkg/acme/webhook/apis/acme/v1alpha1"
+	"github.com/cert-manager/cert-manager/pkg/acme/webhook/cmd"
+	cmmeta "github.com/cert-manager/cert-manager/pkg/apis/meta/v1"
+
+	"git.josefssonit.se/s0undy/cert-manager-hostup-webhook/internal/hostup"
+)
+
+const (
+	defaultTTL = 60
+	// Bounds each Present/CleanUp call, which the webhook library does not.
+	callTimeout = 60 * time.Second
+)
+
+var GroupName = os.Getenv("GROUP_NAME")
+
+func main() {
+	if GroupName == "" {
+		panic("GROUP_NAME must be specified")
+	}
+	cmd.RunWebhookServer(GroupName, &hostupSolver{})
+}
+
+type hostupSolver struct {
+	client kubernetes.Interface
+	// baseURL overrides the Hostup API URL in tests.
+	baseURL string
+}
+
+var _ webhook.Solver = (*hostupSolver)(nil)
+
+// config is set by users in the issuer's
+// spec.acme.solvers[].dns01.webhook.config field.
+type config struct {
+	APIKeySecretRef cmmeta.SecretKeySelector `json:"apiKeySecretRef"`
+	TTL             int                      `json:"ttl,omitempty"`
+}
+
+func (s *hostupSolver) Name() string {
+	return "hostup"
+}
+
+func (s *hostupSolver) Initialize(
+	kubeClientConfig *rest.Config, stopCh <-chan struct{},
+) error {
+	cl, err := kubernetes.NewForConfig(kubeClientConfig)
+	if err != nil {
+		return err
+	}
+	s.client = cl
+	return nil
+}
+
+// Present creates the challenge record. The API returns the existing record
+// when an identical one exists, so repeated calls are safe.
+func (s *hostupSolver) Present(ch *v1alpha1.ChallengeRequest) error {
+	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	defer cancel()
+
+	cfg, err := loadConfig(ch.Config)
+	if err != nil {
+		return err
+	}
+	api, zoneID, name, err := s.prepare(ctx, ch, cfg)
+	if err != nil {
+		return err
+	}
+	if _, err := api.CreateTXT(ctx, zoneID, name, ch.Key,
+		cfg.TTL); err != nil {
+		return fmt.Errorf("creating TXT record %s: %w", ch.ResolvedFQDN, err)
+	}
+	return nil
+}
+
+// CleanUp deletes only the records holding this challenge's key, so other
+// challenges for the same name keep theirs.
+func (s *hostupSolver) CleanUp(ch *v1alpha1.ChallengeRequest) error {
+	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	defer cancel()
+
+	cfg, err := loadConfig(ch.Config)
+	if err != nil {
+		return err
+	}
+	api, zoneID, name, err := s.prepare(ctx, ch, cfg)
+	if err != nil {
+		return err
+	}
+	recs, err := api.ListTXT(ctx, zoneID, name)
+	if err != nil {
+		return fmt.Errorf("listing TXT records %s: %w", ch.ResolvedFQDN, err)
+	}
+	for _, r := range recs {
+		if r.Value != ch.Key {
+			continue
+		}
+		if err := api.DeleteRecord(ctx, zoneID, r.ID); err != nil {
+			return fmt.Errorf("deleting TXT record %s (%s): %w",
+				ch.ResolvedFQDN, r.ID, err)
+		}
+	}
+	return nil
+}
+
+// prepare returns an API client, the zone ID and the record name relative
+// to the zone.
+func (s *hostupSolver) prepare(
+	ctx context.Context, ch *v1alpha1.ChallengeRequest, cfg config,
+) (*hostup.Client, string, string, error) {
+	key, err := s.apiKey(ctx, ch.ResourceNamespace, cfg.APIKeySecretRef)
+	if err != nil {
+		return nil, "", "", err
+	}
+	api := hostup.New(key)
+	if s.baseURL != "" {
+		api.BaseURL = s.baseURL
+	}
+
+	name, err := relativeName(ch.ResolvedFQDN, ch.ResolvedZone)
+	if err != nil {
+		return nil, "", "", err
+	}
+	zoneName := strings.TrimSuffix(ch.ResolvedZone, ".")
+	zone, err := api.FindZone(ctx, zoneName)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("finding zone %s (is the API key "+
+			"allowed to manage it?): %w", zoneName, err)
+	}
+	return api, zone.ID, name, nil
+}
+
+func (s *hostupSolver) apiKey(
+	ctx context.Context, namespace string, ref cmmeta.SecretKeySelector,
+) (string, error) {
+	if ref.Name == "" || ref.Key == "" {
+		return "", fmt.Errorf("apiKeySecretRef.name and " +
+			"apiKeySecretRef.key must be set")
+	}
+	sec, err := s.client.CoreV1().Secrets(namespace).Get(ctx, ref.Name,
+		metav1.GetOptions{})
+	if err != nil {
+		return "", fmt.Errorf("reading secret %s/%s: %w", namespace,
+			ref.Name, err)
+	}
+	key := strings.TrimSpace(string(sec.Data[ref.Key]))
+	if key == "" {
+		return "", fmt.Errorf("secret %s/%s has no value for key %q",
+			namespace, ref.Name, ref.Key)
+	}
+	return key, nil
+}
+
+// relativeName returns fqdn relative to zone, or "@" for the zone apex.
+func relativeName(fqdn, zone string) (string, error) {
+	f := strings.ToLower(strings.TrimSuffix(fqdn, "."))
+	z := strings.ToLower(strings.TrimSuffix(zone, "."))
+	if z == "" {
+		return "", fmt.Errorf("resolved zone is empty")
+	}
+	if f == z {
+		return "@", nil
+	}
+	name, ok := strings.CutSuffix(f, "."+z)
+	if !ok || name == "" {
+		return "", fmt.Errorf("%s is not inside zone %s", fqdn, zone)
+	}
+	return name, nil
+}
+
+func loadConfig(cfgJSON *extapi.JSON) (config, error) {
+	cfg := config{TTL: defaultTTL}
+	if cfgJSON == nil {
+		return cfg, fmt.Errorf("solver config is missing; " +
+			"apiKeySecretRef is required")
+	}
+	if err := json.Unmarshal(cfgJSON.Raw, &cfg); err != nil {
+		return cfg, fmt.Errorf("decoding solver config: %w", err)
+	}
+	if cfg.TTL < 60 || cfg.TTL > 86400 {
+		return cfg, fmt.Errorf("ttl %d is outside 60-86400", cfg.TTL)
+	}
+	return cfg, nil
+}

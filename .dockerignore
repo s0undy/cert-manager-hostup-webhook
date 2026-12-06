@@ -1,0 +1,7 @@
+.git
+.hostup-auth
+testdata/hostup/secret.yaml
+bin
+_out
+_test
+docs
