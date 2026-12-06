@@ -27,8 +27,9 @@ func TestFindZone(t *testing.T) {
 			r.URL.Query().Get("name") != "example.com" {
 			t.Errorf("unexpected request %s", r.URL)
 		}
-		io.WriteString(w, `{"data":[{"id":"zone_1","name":"example.com",`+
-			`"status":"active","recordCount":null}],"hasMore":false}`)
+		_, _ = io.WriteString(w, `{"data":[{"id":"zone_1",`+
+			`"name":"example.com","status":"active",`+
+			`"recordCount":null}],"hasMore":false}`)
 	})
 	z, err := c.FindZone(t.Context(), "example.com")
 	if err != nil {
@@ -41,7 +42,8 @@ func TestFindZone(t *testing.T) {
 
 func TestFindZoneMissing(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `{"data":[],"hasMore":false,"nextCursor":null}`)
+		_, _ = io.WriteString(w,
+			`{"data":[],"hasMore":false,"nextCursor":null}`)
 	})
 	_, err := c.FindZone(t.Context(), "example.com")
 	if !errors.Is(err, ErrZoneNotFound) {
@@ -56,7 +58,7 @@ func TestListTXT(t *testing.T) {
 			q.Get("type") != "TXT" || q.Get("name") != "_acme-challenge" {
 			t.Errorf("unexpected request %s", r.URL)
 		}
-		io.WriteString(w, `{"zone":{"id":"zone_1"},"records":[`+
+		_, _ = io.WriteString(w, `{"zone":{"id":"zone_1"},"records":[`+
 			`{"id":"drr_1","type":"TXT",`+
 			`"name":"_acme-challenge.example.com","value":"a","ttl":60},`+
 			`{"id":"drr_2","type":"TXT",`+
@@ -94,7 +96,7 @@ func TestCreateTXT(t *testing.T) {
 			}
 		}
 		w.WriteHeader(http.StatusCreated)
-		io.WriteString(w, `{"id":"drr_1","type":"TXT",`+
+		_, _ = io.WriteString(w, `{"id":"drr_1","type":"TXT",`+
 			`"name":"_acme-challenge.example.com","value":"key","ttl":60}`)
 	})
 	rec, err := c.CreateTXT(t.Context(), "zone_1", "_acme-challenge", "key",
@@ -171,7 +173,7 @@ func TestErrors(t *testing.T) {
 			c := newTestClient(t,
 				func(w http.ResponseWriter, r *http.Request) {
 					w.WriteHeader(tt.status)
-					io.WriteString(w, tt.body)
+					_, _ = io.WriteString(w, tt.body)
 				})
 			_, err := c.ListTXT(t.Context(), "zone_1", "x")
 			var apiErr *Error

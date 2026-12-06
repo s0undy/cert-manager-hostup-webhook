@@ -24,17 +24,27 @@ func TestRelativeName(t *testing.T) {
 		fqdn, zone, want string
 		wantErr          bool
 	}{
-		{"_acme-challenge.example.com.", "example.com.",
-			"_acme-challenge", false},
-		{"_acme-challenge.a.b.example.com.", "example.com.",
-			"_acme-challenge.a.b", false},
-		{"_acme-challenge.example.com", "example.com", "_acme-challenge",
-			false},
-		{"_ACME-Challenge.Example.COM.", "example.com.",
-			"_acme-challenge", false},
+		{
+			"_acme-challenge.example.com.", "example.com.",
+			"_acme-challenge", false,
+		},
+		{
+			"_acme-challenge.a.b.example.com.", "example.com.",
+			"_acme-challenge.a.b", false,
+		},
+		{
+			"_acme-challenge.example.com", "example.com", "_acme-challenge",
+			false,
+		},
+		{
+			"_ACME-Challenge.Example.COM.", "example.com.",
+			"_acme-challenge", false,
+		},
 		{"example.com.", "example.com.", "@", false},
-		{"_acme-challenge.xn--rksmrgs-5wao1o.se.", "xn--rksmrgs-5wao1o.se.",
-			"_acme-challenge", false},
+		{
+			"_acme-challenge.xn--rksmrgs-5wao1o.se.", "xn--rksmrgs-5wao1o.se.",
+			"_acme-challenge", false,
+		},
 		{"_acme-challenge.notexample.com.", "example.com.", "", true},
 		{"_acme-challenge.example.org.", "example.com.", "", true},
 		{"_acme-challenge.example.com.", "", "", true},
@@ -82,7 +92,7 @@ func (f *fakeHostup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	if r.Header.Get("Authorization") != "Bearer sk_live_test" {
 		w.WriteHeader(http.StatusUnauthorized)
-		fmt.Fprint(w, `{"status":401,"code":"unauthorized"}`)
+		_, _ = fmt.Fprint(w, `{"status":401,"code":"unauthorized"}`)
 		return
 	}
 	recordsPath := "/dns-zones/zone_1/records"
@@ -92,7 +102,7 @@ func (f *fakeHostup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if strings.EqualFold(r.URL.Query().Get("name"), f.zone) {
 			data = append(data, hostup.Zone{ID: "zone_1", Name: f.zone})
 		}
-		json.NewEncoder(w).Encode(map[string]any{"data": data})
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": data})
 	case r.Method == http.MethodGet && r.URL.Path == recordsPath:
 		name := f.fqdn(r.URL.Query().Get("name"))
 		recs := []hostup.Record{}
@@ -101,22 +111,22 @@ func (f *fakeHostup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				recs = append(recs, rec)
 			}
 		}
-		json.NewEncoder(w).Encode(map[string]any{"records": recs})
+		_ = json.NewEncoder(w).Encode(map[string]any{"records": recs})
 	case r.Method == http.MethodPost && r.URL.Path == recordsPath:
 		var in hostup.Record
-		json.NewDecoder(r.Body).Decode(&in)
+		_ = json.NewDecoder(r.Body).Decode(&in)
 		in.Name = f.fqdn(in.Name)
 		w.WriteHeader(http.StatusCreated)
 		for _, rec := range f.records {
 			if rec.Name == in.Name && rec.Value == in.Value {
-				json.NewEncoder(w).Encode(rec)
+				_ = json.NewEncoder(w).Encode(rec)
 				return
 			}
 		}
 		f.nextID++
 		in.ID = fmt.Sprintf("drr_%d", f.nextID)
 		f.records[in.ID] = in
-		json.NewEncoder(w).Encode(in)
+		_ = json.NewEncoder(w).Encode(in)
 	case r.Method == http.MethodDelete &&
 		strings.HasPrefix(r.URL.Path, recordsPath+"/"):
 		delete(f.records, strings.TrimPrefix(r.URL.Path, recordsPath+"/"))
@@ -149,8 +159,10 @@ func (f *fakeHostup) values() []string {
 
 func newTestSolver(t *testing.T) (*hostupSolver, *fakeHostup) {
 	t.Helper()
-	api := &fakeHostup{zone: "example.com",
-		records: map[string]hostup.Record{}}
+	api := &fakeHostup{
+		zone:    "example.com",
+		records: map[string]hostup.Record{},
+	}
 	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)
 	secret := &corev1.Secret{
