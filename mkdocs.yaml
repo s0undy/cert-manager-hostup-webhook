@@ -1,0 +1,30 @@
+site_name: cert-manager Hostup Webhook
+repo_url: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.expand
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Requirements: requirements.md
+      - Installation: installation.md
+      - Limitations: limitations.md
+  - Configuration:
+      - Configuration: configuration.md
+      - Troubleshooting: troubleshooting.md
+  - Development:
+      - Development: development.md
+      - Hostup API notes: hostup-api-notes.md
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - tables
+
+plugins:
+  - search

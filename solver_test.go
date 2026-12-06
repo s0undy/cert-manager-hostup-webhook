@@ -68,7 +68,8 @@ func TestLoadConfig(t *testing.T) {
 	}
 }
 
-// fakeHostup mimics the Hostup API behaviour verified in docs/api-notes.md.
+// fakeHostup mimics the Hostup API behaviour verified in
+// docs/hostup-api-notes.md.
 type fakeHostup struct {
 	mu      sync.Mutex
 	zone    string

@@ -1,0 +1,164 @@
+# Development
+
+How the webhook works, why it is built the way it is, and how it is built,
+tested and released. Hostup API behaviour it relies on is in
+[Hostup API notes](hostup-api-notes.md); open work is tracked as
+[issues](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues).
+
+## Working on it
+
+Tools are pinned in `mise.toml` (`mise install`).
+
+```shell
+make test                   # unit tests
+make conformance            # cert-manager's DNS01 suite, real API; see below
+make build                  # container image for the local platform
+make build-multiarch \
+  BUILD_FLAGS=--push        # amd64 + arm64; needs a buildx builder that
+                            # supports multi-platform builds
+make rendered-manifest.yaml # render the chart into _out/
+```
+
+The documentation is built with MkDocs Material:
+
+```shell
+python3 -m venv /tmp/mkdocs
+/tmp/mkdocs/bin/pip install mkdocs-material
+/tmp/mkdocs/bin/mkdocs serve   # or: mkdocs build --strict
+```
+
+## Components
+
+- `main.go`: the solver (`hostupSolver`, solver name `hostup`), registered
+  with cert-manager's webhook server under `GROUP_NAME`.
+- `internal/hostup`: a minimal client for the four Hostup calls the solver
+  needs: `FindZone`, `ListTXT`, `CreateTXT`, `DeleteRecord`. API errors are
+  parsed into `*hostup.Error` carrying the HTTP status, `code` and
+  `requestId`.
+- `deploy/cert-manager-hostup-webhook`: the Helm chart, based on
+  cert-manager/webhook-example.
+
+## Challenge flow
+
+Both `Present` and `CleanUp`:
+
+1. Decode the solver config (`apiKeySecretRef`, optional `ttl`, default 60,
+   allowed 60–86400).
+2. Read the API key from the Secret in the challenge's `ResourceNamespace`
+   (the Issuer's namespace, or cert-manager's cluster resource namespace
+   for a ClusterIssuer). Surrounding whitespace is trimmed.
+3. Compute the record name relative to the zone: `ResolvedFQDN` minus
+   `ResolvedZone`, lower-cased, trailing dots removed, `@` for the apex.
+   Hostup expects relative names when creating records.
+4. Look the zone up by `ResolvedZone` with `GET /dns-zones?name=`.
+
+Then:
+
+- **Present** creates the TXT record. Hostup returns the existing record
+  when an identical one exists, so repeated calls are safe without listing
+  first.
+- **CleanUp** lists TXT records for the name and deletes only those whose
+  value equals the challenge key, so other challenges for the same name
+  (e.g. `example.com` and `*.example.com`) keep theirs. Deleting matches by
+  listed ID because Hostup's delete returns 204 even for IDs that do not
+  exist, so it cannot confirm anything on its own.
+
+Each call is bounded by a 60 s context; the webhook library sets none.
+
+## Deliberate omissions
+
+Left out to keep the code minimal; revisit if they turn out to matter.
+
+- **No retries in the client.** cert-manager retries failed Present and
+  CleanUp calls with backoff. Hostup's per-key limit (300 requests per
+  5 minutes) usually answers with 500 and no `Retry-After`, so a client
+  retry could not wait sensibly anyway. See [#3](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/3).
+- **No zone-list paging.** Zones are looked up with `?name=`, which
+  returns at most one.
+- **No zone caching.** Each call looks the zone up again: about 5 API
+  calls per challenge. See [#3](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/3).
+- **No zone override and no walking up labels.** For a domain hosted at
+  Hostup, cert-manager's `ResolvedZone` (from the SOA lookup) equals
+  Hostup's zone name. See [#4](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/4) for untested layouts.
+- **No quote stripping on TXT values.** Hostup returns values exactly as
+  sent, without quotes.
+
+## Fixes to the template
+
+Things in cert-manager/webhook-example that did not work as-is:
+
+- The Dockerfile built with `golang:1.23` while `go.mod` requires 1.26.
+- The commented config example used `v1alpha1.SecretKeySelector`, which
+  does not exist in that package; the type is in
+  `github.com/cert-manager/cert-manager/pkg/apis/meta/v1`.
+- The chart granted no permission to read Secrets. It now has a ClusterRole
+  limited to the names in `secretNames` (see [#14](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/14)).
+- The Makefile rendered the chart with Helm 2 syntax (`--name`) and never
+  created the `_out` directory.
+- `main_test.go` used a fake in-memory DNS server instead of the real
+  provider.
+- `COPY . .` would have copied local secrets into the build stage; a
+  `.dockerignore` now excludes `.hostup-auth` and the test Secret.
+
+## Build and release
+
+- The Dockerfile cross-compiles: the build stages run on the build
+  platform and set `GOOS`/`GOARCH`, and the final stage has no `RUN` step
+  (the CA bundle is copied from the build stage). The CI runners are amd64
+  with no QEMU, so any `RUN` in an arm64 stage would fail.
+- CI (`.forgejo/workflows/ci.yml`, runner `docker`): `gofmt`, `go vet`
+  (with and without the `conformance` tag), unit tests, build, `helm lint`.
+- Release (`.forgejo/workflows/release.yml`, runner `dind`), on a `v*`
+  tag: pushes `git.josefssonit.se/s0undy/cert-manager-hostup-webhook:<tag>`
+  for amd64 and arm64, then packages the chart with
+  `--version <tag without v>` and `--app-version <tag>` and uploads it to
+  the Forgejo Helm registry. Needs a `RELEASE_TOKEN` secret with
+  `write:package`.
+- To release: push a tag such as `v0.1.2`.
+
+## Testing
+
+Three layers, from cheapest to most realistic:
+
+1. **Unit tests** (`make test`): the client against `httptest` servers, and
+   the solver against a fake Hostup server that mimics the verified
+   behaviour (deduplicating create, 204 on unknown delete) plus a fake
+   Kubernetes clientset.
+2. **Conformance** (`make conformance`): cert-manager's DNS01 suite against
+   the real API and real DNS. It sits behind the `conformance` build tag
+   because cert-manager's test package panics at init without envtest
+   binaries. Needs `TEST_ZONE_NAME` and `testdata/hostup/secret.yaml`.
+   There is no Hostup sandbox, so use a zone and key reserved for testing.
+   Runs by hand only ([#7](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/7)).
+3. **End-to-end** on kind: cert-manager plus the chart, issuing a Let's
+   Encrypt staging certificate. Not scripted yet ([#8](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/8)).
+
+Results for v0.1.1 on `josefssonit.eu` (Hostup nameservers):
+
+- Conformance (Basic and Extended) passed in about 41 s.
+- On kind with cert-manager v1.21.3, a staging certificate for
+  `josefssonit.eu` and `*.josefssonit.eu` (two TXT records with the same
+  name at once) reached `Ready`; both records were removed afterwards.
+- Webhook logs contained no API key; an invalid key surfaced
+  `401 unauthorized` with a `requestId` on the Challenge.
+
+## References
+
+- cert-manager/webhook-example: https://github.com/cert-manager/webhook-example
+- cert-manager v1.21.3 sources used: `pkg/acme/webhook/apis/acme/v1alpha1/`,
+  `pkg/apis/meta/v1/`, `test/acme/`
+- A comparable webhook: https://github.com/mbeham/cert-manager-webhook-hetzner
+
+## Running the conformance tests
+
+cert-manager requires DNS01 webhooks to pass its conformance suite. It runs
+against the real Hostup API, so use a zone and a key restricted to it:
+
+```shell
+cp testdata/hostup/secret.yaml.example testdata/hostup/secret.yaml
+# set the API key in secret.yaml (the file is gitignored)
+TEST_ZONE_NAME=example.com. make conformance
+```
+
+The suite creates and deletes records under
+`cert-manager-dns01-tests.<zone>`.

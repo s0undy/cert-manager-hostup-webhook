@@ -21,3 +21,6 @@ testdata/hostup/secret.yaml
 bin
 _out
 _test
+
+# MkDocs output
+/site
