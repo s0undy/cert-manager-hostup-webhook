@@ -28,7 +28,7 @@ jobs:
       - name: Build and push image
         run: >
           docker buildx build --platform linux/amd64,linux/arm64 --push
-          -t "$IMAGE:$GITHUB_REF_NAME" .
+          -t "$IMAGE:$GITHUB_REF_NAME" -t "$IMAGE:latest" .
       - name: Set up Helm
         uses: https://github.com/azure/setup-helm@v5
       - name: Package and publish chart

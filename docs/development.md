@@ -117,10 +117,13 @@ Things in cert-manager/webhook-example that did not work as-is:
   tests, license check, build, `helm lint`.
 - Release (`.forgejo/workflows/release.yml`, runner `dind`), on a `v*`
   tag: pushes `git.josefssonit.se/s0undy/cert-manager-hostup-webhook:<tag>`
-  for amd64 and arm64, then packages the chart with
+  and `:latest` for amd64 and arm64, then packages the chart with
   `--version <tag without v>` and `--app-version <tag>` and uploads it to
   the Forgejo Helm registry. Needs a `RELEASE_TOKEN` secret with
   `write:package`.
+- The chart in the repository has `appVersion: "latest"`, so installing
+  from a checkout pulls the newest release's image, whatever the
+  checkout's age.
 - To release: push a tag such as `v0.1.2`.
 
 ## Testing
