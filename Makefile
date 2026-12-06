@@ -27,7 +27,7 @@ vet:
 
 .PHONY: lint
 lint:
-	$(GO) run $(GO_LINT) run --timeout 2m
+	$(GO) run $(GO_LINT) run --timeout 10m
 
 .PHONY: static-analysis
 static-analysis: lint vet
