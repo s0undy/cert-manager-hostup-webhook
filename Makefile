@@ -1,14 +1,9 @@
 GO ?= $(shell which go)
-OS ?= $(shell $(GO) env GOOS)
-ARCH ?= $(shell $(GO) env GOARCH)
 
 IMAGE_NAME := "cert-manager-hostup-webhook"
 IMAGE_TAG := "latest"
 
 OUT := $(shell pwd)/_out
-
-# FIXME: Required to set the environment variables below. Remove when fixed.
-ENVTEST_K8S_VERSION=1.35.0
 
 HELM_FILES := $(shell find deploy/cert-manager-hostup-webhook)
 
@@ -20,9 +15,11 @@ test:
 # Needs TEST_ZONE_NAME (e.g. example.com.) and testdata/hostup/secret.yaml.
 .PHONY: conformance
 conformance: setup-envtest
-	TEST_ASSET_ETCD=$(LOCALBIN)/k8s/$(ENVTEST_K8S_VERSION)-$(OS)-$(ARCH)/etcd \
-	TEST_ASSET_KUBE_APISERVER=$(LOCALBIN)/k8s/$(ENVTEST_K8S_VERSION)-$(OS)-$(ARCH)/kube-apiserver \
-	TEST_ASSET_KUBECTL=$(LOCALBIN)/k8s/$(ENVTEST_K8S_VERSION)-$(OS)-$(ARCH)/kubectl \
+	assets="$$("$(ENVTEST)" use -i $(ENVTEST_K8S_VERSION) \
+		--bin-dir "$(LOCALBIN)" -p path)" && \
+	TEST_ASSET_ETCD="$$assets/etcd" \
+	TEST_ASSET_KUBE_APISERVER="$$assets/kube-apiserver" \
+	TEST_ASSET_KUBECTL="$$assets/kubectl" \
 	$(GO) test -tags conformance -v -run TestRunsSuite .
 
 .PHONY: clean
