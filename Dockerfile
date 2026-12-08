@@ -2,7 +2,7 @@
 # Copyright (C) 2026 s0undy
 # Based on cert-manager/webhook-example, modified.
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build_deps
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:0b07b382df676c9676f48b3a675e0bf1b7fdd9b99d359351f2358fe9244d6eeb AS build_deps
 
 WORKDIR /workspace
 

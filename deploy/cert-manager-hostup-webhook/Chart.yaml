@@ -2,4 +2,4 @@ apiVersion: v2
 appVersion: "latest"
 description: cert-manager ACME DNS01 webhook solver for Hostup
 name: cert-manager-hostup-webhook
-version: 0.2.0
+version: 0.2.1
