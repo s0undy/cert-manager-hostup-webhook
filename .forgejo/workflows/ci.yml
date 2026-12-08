@@ -9,7 +9,7 @@ jobs:
   test:
     runs-on: docker
     container:
-      image: node:24-trixie
+      image: node:26-trixie
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v7
