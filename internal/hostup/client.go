@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 s0undy
+
 // Package hostup is a minimal client for the Hostup v2 DNS API.
 package hostup
 

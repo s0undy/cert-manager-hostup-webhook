@@ -79,4 +79,7 @@ make build         # container image
 
 ## License
 
-Apache 2.0, see [LICENSE](LICENSE).
+Apache-2.0, see [LICENSE](LICENSE). Files that started from
+[cert-manager/webhook-example](https://github.com/cert-manager/webhook-example)
+(Apache-2.0), such as the Helm chart, `Dockerfile` and `Makefile`, say so in
+their header.

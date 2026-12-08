@@ -1,3 +1,8 @@
+{{- /*
+SPDX-License-Identifier: Apache-2.0
+Copyright (C) 2026 s0undy
+Based on cert-manager/webhook-example, modified.
+*/ -}}
 {{/* vim: set filetype=mustache: */}}
 {{/*
 Expand the name of the chart.

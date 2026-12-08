@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 s0undy
+// Based on cert-manager/webhook-example, modified.
+
 //go:build conformance
 
 package main

@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 s0undy
+# Based on cert-manager/webhook-example, modified.
+
 # The groupName avoids naming conflicts on the Kubernetes API, it should be set by the
 # author of the webhook a unique domain that the author owns. For
 # example: some-provider-webhook.mycompany.tld , or

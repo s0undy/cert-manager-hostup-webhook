@@ -1,3 +1,8 @@
+{{- /*
+SPDX-License-Identifier: Apache-2.0
+Copyright (C) 2026 s0undy
+Based on cert-manager/webhook-example, modified.
+*/ -}}
 ---
 # Create a selfsigned Issuer, in order to create a root CA certificate for
 # signing webhook serving certificates
