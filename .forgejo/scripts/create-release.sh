@@ -2,8 +2,8 @@
 # Creates the Forgejo release for tag $1, with notes listing the commits
 # since the previous tag. Needs the tag's history (fetch-depth: 0), node to
 # encode JSON, and in the environment: API (the repository's API URL),
-# TOKEN (write:repository), IMAGE and CHART_REPO. A release that already
-# exists is left as it is, so that the job can be re-run.
+# TOKEN (write:repository), IMAGE, CHART_REPO and CHART_OCI. A release that
+# already exists is left as it is, so that the job can be re-run.
 set -eu
 
 tag=$1
@@ -21,7 +21,7 @@ notes=$(
 	echo "- Image: \`$IMAGE:$tag\` (linux/amd64, linux/arm64), with SBOM"
 	echo "  and provenance attestations"
 	echo "- Helm chart: \`cert-manager-hostup-webhook\` ${tag#v} in"
-	echo "  $CHART_REPO"
+	echo "  $CHART_REPO and \`$CHART_OCI/cert-manager-hostup-webhook\`"
 )
 
 resp=$(mktemp)

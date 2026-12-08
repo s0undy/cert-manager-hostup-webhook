@@ -12,6 +12,15 @@ helm install cert-manager-hostup-webhook \
   s0undy/cert-manager-hostup-webhook --namespace cert-manager
 ```
 
+The chart is also published as an OCI artifact, which needs no
+`helm repo add`:
+
+```shell
+helm install cert-manager-hostup-webhook \
+  oci://git.josefssonit.se/s0undy/charts/cert-manager-hostup-webhook \
+  --namespace cert-manager
+```
+
 Chart values are described in [Configuration](configuration.md#chart-values).
 
 ## 2. Store the API key

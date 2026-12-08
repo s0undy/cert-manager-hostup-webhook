@@ -89,7 +89,7 @@ Left out to keep the code minimal; revisit if they turn out to matter.
   returns at most one.
 - **No zone override and no walking up labels.** For a domain hosted at
   Hostup, cert-manager's `ResolvedZone` (from the SOA lookup) equals
-  Hostup's zone name. See [#31](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/31) for untested layouts.
+  Hostup's zone name. See [#31][issue-31] for untested layouts.
 - **No quote stripping on TXT values.** Hostup returns values exactly as
   sent, without quotes.
 
@@ -131,18 +131,19 @@ Things in cert-manager/webhook-example that did not work as-is:
     `git.josefssonit.se/s0undy/cert-manager-hostup-webhook:<tag>` and
     `:latest` for amd64 and arm64, with SBOM (SPDX) and provenance (SLSA,
     `mode=max`) attestations. Images are not signed.
-  - `publish` (runner `docker`, in `node:24-trixie`, which has the curl,
+  - `publish` (runner `docker`, in `node:26-trixie`, which has the curl,
     git and node it uses) packages the chart with
     `--version <tag without v>` and `--app-version <tag>`, uploads it to
-    the Forgejo Helm registry, then creates the Forgejo release with
-    `.forgejo/scripts/create-release.sh`. The release notes list the
-    commits since the previous tag, and serve as the changelog.
+    the Forgejo Helm registry and pushes it to
+    `oci://git.josefssonit.se/s0undy/charts`, then creates the Forgejo
+    release with `.forgejo/scripts/create-release.sh`. The release notes
+    list the commits since the previous tag, and serve as the changelog.
 
   Pushing needs a `RELEASE_TOKEN` secret with `write:package`; the release
   is created with the workflow's automatic token. Re-running the workflow
   for a tag is safe: the image tags are pushed again, the registry
-  replaces an existing chart version (Forgejo answers 201, not 409), and
-  an existing release is left as it is.
+  replaces an existing chart version (Forgejo answers 201, not 409), the
+  OCI push moves the chart's tag, and an existing release is left as it is.
 - Conformance (`.forgejo/workflows/conformance.yml`, runner `docker`),
   started by hand (`workflow_dispatch`): writes the test Secret from the
   `HOSTUP_TEST_API_KEY` secret (a `write:dns` key restricted to
@@ -228,3 +229,5 @@ The suite creates and deletes records under
 Delete leftovers by hand before the next run.
 
 In CI, run the Conformance workflow from the repository's Actions tab.
+
+[issue-31]: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/31

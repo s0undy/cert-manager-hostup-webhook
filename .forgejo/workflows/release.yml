@@ -9,6 +9,8 @@ env:
   OWNER: s0undy
   IMAGE: git.josefssonit.se/s0undy/cert-manager-hostup-webhook
   CHART_REPO: https://git.josefssonit.se/api/packages/s0undy/helm
+  # Under charts/ so that the chart's tags stay out of the image repository.
+  CHART_OCI: oci://git.josefssonit.se/s0undy/charts
 
 jobs:
   image:
@@ -52,7 +54,8 @@ jobs:
         uses: https://github.com/azure/setup-helm@v5
       - name: Package and publish chart
         # Uploading a version that exists replaces it (Forgejo answers 201,
-        # not 409), so a re-run republishes the chart built from the tag.
+        # not 409, and an OCI push moves the tag), so a re-run republishes
+        # the chart built from the tag.
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
           ACTOR: ${{ github.actor }}
@@ -63,6 +66,10 @@ jobs:
           curl --fail-with-body --user "$ACTOR:$TOKEN" -X POST \
             --upload-file "_out/cert-manager-hostup-webhook-$version.tgz" \
             "https://$REGISTRY_HOST/api/packages/$OWNER/helm/api/charts"
+          echo "$TOKEN" | helm registry login "$REGISTRY_HOST" \
+            --username "$ACTOR" --password-stdin
+          helm push "_out/cert-manager-hostup-webhook-$version.tgz" \
+            "$CHART_OCI"
       - name: Create release
         env:
           API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
