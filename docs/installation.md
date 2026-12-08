@@ -94,3 +94,24 @@ kubectl get challenges -A
 
 The certificate should reach `Ready` within a minute or two. If it does
 not, see [Troubleshooting](troubleshooting.md).
+
+## Upgrading from 0.1.x
+
+The webhook now reads API key Secrets only in the namespaces listed in
+`secretNamespaces`, which defaults to cert-manager's. ClusterIssuers keep
+working as before. Issuers in other namespaces stop finding their key
+(`reading secret ...: forbidden`) until their namespaces are listed:
+
+```shell
+helm upgrade cert-manager-hostup-webhook \
+  s0undy/cert-manager-hostup-webhook --namespace cert-manager \
+  --reuse-values \
+  --set 'secretNamespaces={cert-manager,team-a}'
+```
+
+Each listed namespace must exist. Setting `clusterWideSecretAccess=true`
+restores the old access to every namespace instead.
+
+The pod now runs as a non-root user (UID 65532) and the container listens
+on 8443. The Service still exposes `service.port`, so Issuers need no
+change.
