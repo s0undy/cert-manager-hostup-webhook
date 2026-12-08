@@ -1,5 +1,18 @@
 # cert-manager - Hostup Webhook
 
+[![CI][ci-badge]][ci]
+[![Documentation][docs-badge]][docs]
+[![License: Apache-2.0][license-badge]](LICENSE)
+
+[ci-badge]: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/actions/workflows/ci.yml/badge.svg?branch=main
+[ci]: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/actions?workflow=ci.yml
+[docs-badge]: https://img.shields.io/badge/docs-pages-blue
+[docs]: https://pages.josefssonit.se/cert-manager-hostup-webhook/
+[license-badge]: https://img.shields.io/badge/license-Apache--2.0-blue
+
+> [!NOTE]
+> The latest version is **v0.2.1**.
+
 An [ACME DNS01](https://cert-manager.io/docs/configuration/acme/dns01/)
 webhook solver for [cert-manager](https://cert-manager.io) that publishes
 challenge records in [Hostup](https://hostup.se) DNS zones through the
