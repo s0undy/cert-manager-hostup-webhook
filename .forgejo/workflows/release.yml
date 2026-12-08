@@ -11,6 +11,10 @@ env:
   CHART_REPO: https://git.josefssonit.se/api/packages/s0undy/helm
   # Under charts/ so that the chart's tags stay out of the image repository.
   CHART_OCI: oci://git.josefssonit.se/s0undy/charts
+  # A copy on GitHub, to pull from when Forgejo is down.
+  GHCR_OWNER: s0undy
+  GHCR_IMAGE: ghcr.io/s0undy/cert-manager-hostup-webhook
+  GHCR_CHART_OCI: oci://ghcr.io/s0undy/charts
 
 jobs:
   image:
@@ -29,13 +33,22 @@ jobs:
           username: ${{ github.actor }}
           # A Forgejo access token with write:package.
           password: ${{ secrets.RELEASE_TOKEN }}
+      - name: Log in to GHCR
+        uses: https://github.com/docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ env.GHCR_OWNER }}
+          # A GitHub personal access token (classic) with write:packages;
+          # GHCR accepts no fine-grained token.
+          password: ${{ secrets.GHCR_TOKEN }}
       - name: Build and push image
         # The SBOM scanner runs on the build platform, so it needs no
         # emulation either.
         run: >
           docker buildx build --platform linux/amd64,linux/arm64 --push
           --sbom=true --provenance=mode=max
-          -t "$IMAGE:$GITHUB_REF_NAME" -t "$IMAGE:latest" .
+          -t "$IMAGE:$GITHUB_REF_NAME" -t "$IMAGE:latest"
+          -t "$GHCR_IMAGE:$GITHUB_REF_NAME" -t "$GHCR_IMAGE:latest" .
 
   publish:
     # Runs after the image exists, in an image that has curl, git and node;
@@ -59,6 +72,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
           ACTOR: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
         run: |
           version="${GITHUB_REF_NAME#v}"
           helm package deploy/cert-manager-hostup-webhook -d _out \
@@ -70,6 +84,10 @@ jobs:
             --username "$ACTOR" --password-stdin
           helm push "_out/cert-manager-hostup-webhook-$version.tgz" \
             "$CHART_OCI"
+          echo "$GHCR_TOKEN" | helm registry login ghcr.io \
+            --username "$GHCR_OWNER" --password-stdin
+          helm push "_out/cert-manager-hostup-webhook-$version.tgz" \
+            "$GHCR_CHART_OCI"
       - name: Create release
         env:
           API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}

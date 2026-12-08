@@ -20,6 +20,10 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o webhook -ldflags
 
 FROM scratch
 
+# Links the image to the GitHub mirror when it is pushed to ghcr.io, so the
+# package there is attached to the repository.
+LABEL org.opencontainers.image.source=https://github.com/s0undy/cert-manager-hostup-webhook
+
 # Copied rather than installed: a RUN step here would need emulation when
 # cross-building, and the CI runners have none.
 COPY --from=build_deps /etc/ssl/certs/ca-certificates.crt \
