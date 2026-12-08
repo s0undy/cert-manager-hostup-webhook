@@ -21,6 +21,17 @@ helm install cert-manager-hostup-webhook \
   --namespace cert-manager
 ```
 
+Releases are also pushed to GitHub's registry, `ghcr.io`, for when
+`git.josefssonit.se` is down. The chart's image default points at
+`git.josefssonit.se`, so set the image too:
+
+```shell
+helm install cert-manager-hostup-webhook \
+  oci://ghcr.io/s0undy/charts/cert-manager-hostup-webhook \
+  --namespace cert-manager \
+  --set image.repository=ghcr.io/s0undy/cert-manager-hostup-webhook
+```
+
 Chart values are described in [Configuration](configuration.md#chart-values).
 
 ## 2. Store the API key

@@ -129,19 +129,26 @@ Things in cert-manager/webhook-example that did not work as-is:
 - Release (`.forgejo/workflows/release.yml`), on a `v*` tag, in two jobs:
   - `image` (runner `dind`) pushes
     `git.josefssonit.se/s0undy/cert-manager-hostup-webhook:<tag>` and
-    `:latest` for amd64 and arm64, with SBOM (SPDX) and provenance (SLSA,
-    `mode=max`) attestations. Images are not signed.
+    `:latest`, and the same tags of
+    `ghcr.io/s0undy/cert-manager-hostup-webhook`, for amd64 and arm64,
+    with SBOM (SPDX) and provenance (SLSA, `mode=max`) attestations.
+    Images are not signed.
   - `publish` (runner `docker`, in `node:26-trixie`, which has the curl,
     git and node it uses) packages the chart with
     `--version <tag without v>` and `--app-version <tag>`, uploads it to
     the Forgejo Helm registry and pushes it to
-    `oci://git.josefssonit.se/s0undy/charts`, then creates the Forgejo
+    `oci://git.josefssonit.se/s0undy/charts` and
+    `oci://ghcr.io/s0undy/charts`, then creates the Forgejo
     release with `.forgejo/scripts/create-release.sh`. The release notes
     list the commits since the previous tag, and serve as the changelog.
 
-  Pushing needs a `RELEASE_TOKEN` secret with `write:package`; the release
-  is created with the workflow's automatic token. Re-running the workflow
-  for a tag is safe: the image tags are pushed again, the registry
+  Pushing needs a `RELEASE_TOKEN` secret with `write:package`, and a
+  `GHCR_TOKEN` secret: a GitHub personal access token (classic) with
+  `write:packages`, as GHCR accepts no fine-grained token. The release is
+  created with the workflow's automatic token. GHCR makes a new package
+  private: after the first push, make the image and
+  `charts/cert-manager-hostup-webhook` packages public on GitHub.
+  Re-running the workflow for a tag is safe: the image tags are pushed again, the registry
   replaces an existing chart version (Forgejo answers 201, not 409), the
   OCI push moves the chart's tag, and an existing release is left as it is.
 - Conformance (`.forgejo/workflows/conformance.yml`, runner `docker`),
