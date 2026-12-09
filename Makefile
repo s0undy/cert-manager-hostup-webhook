@@ -12,7 +12,7 @@ OUT := $(shell pwd)/_out
 HELM_FILES := $(shell find deploy/cert-manager-hostup-webhook)
 
 GO_FUMPT = mvdan.cc/gofumpt@latest
-GO_LINT = github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+GO_LINT = github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 GO_LICENSE = github.com/google/go-licenses/v2@latest
 
 LICENSES_IGNORE_LIST = $(shell cat licenses/ignore-list.txt)
