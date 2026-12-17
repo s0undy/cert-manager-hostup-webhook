@@ -6,7 +6,7 @@
 # curl and jq. The cluster is deleted afterwards, also on failure.
 set -euo pipefail
 
-CERT_MANAGER_VERSION=v1.21.3
+CERT_MANAGER_VERSION=v1.22.0
 cluster=hostup-e2e
 image=cert-manager-hostup-webhook:e2e
 api=https://cloud.hostup.se/api/v2
