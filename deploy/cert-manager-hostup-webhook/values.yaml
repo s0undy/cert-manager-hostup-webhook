@@ -40,6 +40,9 @@ image:
   # Defaults to the chart's appVersion.
   tag: ""
   pullPolicy: IfNotPresent
+  # Secrets for pulling from a private registry, e.g. [{name: my-registry}].
+  # They must exist in the release's namespace.
+  pullSecrets: []
 
 nameOverride: ""
 fullnameOverride: ""
