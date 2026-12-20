@@ -35,6 +35,13 @@ certManager:
 
 replicaCount: 1
 
+# Log format: text or json. Empty means the webhook's default, text.
+logFormat: ""
+
+# Extra arguments for the webhook, e.g. ["--v=2"] for more verbose logs.
+# Stay below --v=8, from which the logs can contain the Hostup API key.
+extraArgs: []
+
 image:
   repository: git.josefssonit.se/s0undy/cert-manager-hostup-webhook
   # Defaults to the chart's appVersion.
