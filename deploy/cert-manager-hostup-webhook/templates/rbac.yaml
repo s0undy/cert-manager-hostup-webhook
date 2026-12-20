@@ -7,6 +7,10 @@ kind: ServiceAccount
 metadata:
   name: {{ include "cert-manager-hostup-webhook.fullname" . }}
   namespace: {{ .Release.Namespace | quote }}
+  {{- with .Values.serviceAccountAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   labels:
     {{- include "cert-manager-hostup-webhook.labels" . | nindent 4 }}
 ---

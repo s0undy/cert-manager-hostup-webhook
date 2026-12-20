@@ -37,6 +37,9 @@ its SOA lookup), so it must match the zone's name in Hostup.
 | `service.type` / `service.port` | `ClusterIP` / `443` | Service cert-manager reaches the webhook through. The container listens on 8443. |
 | `resources` | `{}` | Pod resources. |
 | `nodeSelector`, `tolerations`, `affinity` | empty | Pod scheduling. |
+| `podAnnotations` | `{}` | Annotations for the webhook pod. |
+| `serviceAnnotations` | `{}` | Annotations for the Service. |
+| `serviceAccountAnnotations` | `{}` | Annotations for the ServiceAccount. |
 | `nameOverride`, `fullnameOverride` | `""` | Resource naming. |
 
 Install with release name `cert-manager-hostup-webhook` to keep resource
