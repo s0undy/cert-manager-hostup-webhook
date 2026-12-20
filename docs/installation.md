@@ -106,6 +106,30 @@ kubectl get challenges -A
 The certificate should reach `Ready` within a minute or two. If it does
 not, see [Troubleshooting](troubleshooting.md).
 
+## Upgrading from 0.2.x
+
+The chart now uses the recommended `app.kubernetes.io/*` labels instead of
+`app`, `chart`, `release` and `heritage`. This changes the Deployment's
+selector, which Kubernetes does not allow on an existing Deployment, so
+delete it before upgrading:
+
+```shell
+kubectl -n cert-manager delete deployment cert-manager-hostup-webhook
+helm upgrade cert-manager-hostup-webhook \
+  s0undy/cert-manager-hostup-webhook --namespace cert-manager \
+  --reuse-values
+```
+
+Challenges are not solved until the new pod is ready; cert-manager retries
+them afterwards.
+
+Without the delete, the upgrade fails with `field is immutable` and leaves
+the webhook unreachable, as the Service already selects the new labels. To
+recover, run the two commands above.
+
+Update anything of your own that selects the old labels, such as
+NetworkPolicies or monitoring.
+
 ## Upgrading from 0.1.x
 
 The webhook now reads API key Secrets only in the namespaces listed in

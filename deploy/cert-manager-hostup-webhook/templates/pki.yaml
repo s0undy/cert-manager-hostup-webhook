@@ -12,10 +12,7 @@ metadata:
   name: {{ include "cert-manager-hostup-webhook.selfSignedIssuer" . }}
   namespace: {{ .Release.Namespace | quote }}
   labels:
-    app: {{ include "cert-manager-hostup-webhook.name" . }}
-    chart: {{ include "cert-manager-hostup-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "cert-manager-hostup-webhook.labels" . | nindent 4 }}
 spec:
   selfSigned: {}
 
@@ -28,10 +25,7 @@ metadata:
   name: {{ include "cert-manager-hostup-webhook.rootCACertificate" . }}
   namespace: {{ .Release.Namespace | quote }}
   labels:
-    app: {{ include "cert-manager-hostup-webhook.name" . }}
-    chart: {{ include "cert-manager-hostup-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "cert-manager-hostup-webhook.labels" . | nindent 4 }}
 spec:
   secretName: {{ include "cert-manager-hostup-webhook.rootCACertificate" . }}
   duration: 43800h # 5y
@@ -49,10 +43,7 @@ metadata:
   name: {{ include "cert-manager-hostup-webhook.rootCAIssuer" . }}
   namespace: {{ .Release.Namespace | quote }}
   labels:
-    app: {{ include "cert-manager-hostup-webhook.name" . }}
-    chart: {{ include "cert-manager-hostup-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "cert-manager-hostup-webhook.labels" . | nindent 4 }}
 spec:
   ca:
     secretName: {{ include "cert-manager-hostup-webhook.rootCACertificate" . }}
@@ -66,10 +57,7 @@ metadata:
   name: {{ include "cert-manager-hostup-webhook.servingCertificate" . }}
   namespace: {{ .Release.Namespace | quote }}
   labels:
-    app: {{ include "cert-manager-hostup-webhook.name" . }}
-    chart: {{ include "cert-manager-hostup-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "cert-manager-hostup-webhook.labels" . | nindent 4 }}
 spec:
   secretName: {{ include "cert-manager-hostup-webhook.servingCertificate" . }}
   duration: 8760h # 1y

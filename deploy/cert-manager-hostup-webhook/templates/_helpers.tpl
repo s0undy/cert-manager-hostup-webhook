@@ -53,10 +53,18 @@ Create chart name and version as used by the chart label.
 {{- end -}}
 
 {{- define "cert-manager-hostup-webhook.labels" -}}
-app: {{ include "cert-manager-hostup-webhook.name" . }}
-chart: {{ include "cert-manager-hostup-webhook.chart" . }}
-release: {{ .Release.Name }}
-heritage: {{ .Release.Service }}
+helm.sh/chart: {{ include "cert-manager-hostup-webhook.chart" . }}
+{{ include "cert-manager-hostup-webhook.selectorLabels" . }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{/*
+Labels used in immutable selectors; changing them breaks helm upgrade.
+*/}}
+{{- define "cert-manager-hostup-webhook.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "cert-manager-hostup-webhook.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{- define "cert-manager-hostup-webhook.secretReaderRules" -}}
