@@ -140,7 +140,7 @@ working as before. Issuers in other namespaces stop finding their key
 ```shell
 helm upgrade cert-manager-hostup-webhook \
   s0undy/cert-manager-hostup-webhook --namespace cert-manager \
-  --reuse-values \
+  --reset-then-reuse-values \
   --set 'secretNamespaces={cert-manager,team-a}'
 ```
 

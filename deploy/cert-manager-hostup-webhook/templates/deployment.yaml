@@ -3,6 +3,15 @@ SPDX-License-Identifier: Apache-2.0
 Copyright (C) 2026 s0undy
 Based on cert-manager/webhook-example, modified.
 */ -}}
+{{- /*
+helm upgrade --reuse-values from a chart without these values leaves them
+unset, which would silently drop the pod's hardening.
+*/ -}}
+{{- range list "podSecurityContext" "securityContext" }}
+{{- if not (hasKey $.Values .) }}
+{{- fail (printf "%s is unset. If upgrading with --reuse-values, use --reset-then-reuse-values instead. To remove a default, set its field to null, not all of %s." . .) }}
+{{- end }}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -29,10 +38,10 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "cert-manager-hostup-webhook.fullname" . }}
+      {{- with .Values.podSecurityContext }}
       securityContext:
-        runAsNonRoot: true
-        seccompProfile:
-          type: RuntimeDefault
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -49,12 +58,10 @@ spec:
             - name: https
               containerPort: 8443
               protocol: TCP
+          {{- with .Values.securityContext }}
           securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           livenessProbe:
             httpGet:
               scheme: HTTPS
