@@ -10,8 +10,8 @@ kubectl -n cert-manager logs deploy/cert-manager-hostup-webhook
 
 The webhook logs one line per Present and CleanUp call, with the domain
 (`dnsName`), `zone`, `fqdn` and the outcome: the created record's ID, the
-deleted records' IDs, or the error. It never logs the API key or the
-challenge token. Errors from Hostup include its error `code` and a
+deleted records' IDs, or the error. These lines never contain the API key
+or the challenge token. Errors from Hostup include its error `code` and a
 `requestId`; quote the `requestId` when contacting Hostup support.
 
 | Error | Cause |
@@ -28,3 +28,22 @@ If the zone is not found during cleanup, the webhook logs "CleanUp
 skipped" and reports success, so the Challenge can be deleted. If the zone
 still exists in Hostup, delete the leftover `_acme-challenge` TXT record by
 hand.
+
+## More verbose logs
+
+Raise the verbosity with the chart's `extraArgs`:
+
+```shell
+helm upgrade cert-manager-hostup-webhook \
+  s0undy/cert-manager-hostup-webhook --namespace cert-manager \
+  --reset-then-reuse-values --set 'extraArgs={--v=6}'
+```
+
+`--v=2` adds the webhook server's own messages, and `--v=6` also each
+request to the Kubernetes API with its status, such as reading the API key
+Secret. Requests to Hostup are not logged at any level.
+
+**Do not use `--v=8` or higher:** it logs the content of Kubernetes API
+responses, which can include the Hostup API key.
+
+Set the chart's `logFormat` to `json` for JSON logs.

@@ -31,6 +31,8 @@ its SOA lookup), so it must match the zone's name in Hostup.
 | `certManager.namespace` | `cert-manager` | Namespace cert-manager runs in, so it may call the webhook. |
 | `certManager.serviceAccountName` | `cert-manager` | cert-manager's service account. |
 | `replicaCount` | `1` | Webhook replicas. |
+| `logFormat` | `""` | Log format, `text` or `json`. Empty means the webhook's default, `text`. |
+| `extraArgs` | `[]` | Extra arguments for the webhook, such as `["--v=2"]`; see [Troubleshooting](troubleshooting.md#more-verbose-logs). |
 | `image.repository` | `git.josefssonit.se/s0undy/cert-manager-hostup-webhook` | Image to run. |
 | `image.tag` | `""` | Image tag; defaults to the chart's `appVersion`. |
 | `image.pullPolicy` | `IfNotPresent` | |

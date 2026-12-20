@@ -51,6 +51,12 @@ spec:
             - --tls-private-key-file=/tls/tls.key
             # Unprivileged; the Service still listens on service.port.
             - --secure-port=8443
+            {{- with .Values.logFormat }}
+            - --logging-format={{ . }}
+            {{- end }}
+            {{- with .Values.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           env:
             - name: GROUP_NAME
               value: {{ .Values.groupName | quote }}
