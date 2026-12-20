@@ -36,8 +36,15 @@ its SOA lookup), so it must match the zone's name in Hostup.
 | `image.pullPolicy` | `IfNotPresent` | |
 | `service.type` / `service.port` | `ClusterIP` / `443` | Service cert-manager reaches the webhook through. The container listens on 8443. |
 | `resources` | `{}` | Pod resources. |
+| `podSecurityContext` | `runAsNonRoot`, `RuntimeDefault` seccomp | Pod security context. Merged with the defaults; set a field to `null` to remove it. |
+| `securityContext` | read-only root filesystem, no privilege escalation, no capabilities | Container security context, merged likewise. |
 | `nodeSelector`, `tolerations`, `affinity` | empty | Pod scheduling. |
 | `nameOverride`, `fullnameOverride` | `""` | Resource naming. |
 
 Install with release name `cert-manager-hostup-webhook` to keep resource
 names short; other release names are prefixed to the chart name.
+
+To keep your values when upgrading, use `--reset-then-reuse-values`.
+`--reuse-values` ignores the defaults of values added since the installed
+version, including the security contexts, so the chart refuses to render
+without those.

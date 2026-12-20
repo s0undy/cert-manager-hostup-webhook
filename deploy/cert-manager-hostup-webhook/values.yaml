@@ -48,6 +48,24 @@ service:
   type: ClusterIP
   port: 443
 
+# Security contexts of the pod and of the container. The defaults meet the
+# restricted Pod Security Standard. Your fields are merged with them; set a
+# field to null to remove it. The image runs as 65532:65532. Add runAsUser
+# and runAsGroup if a policy wants them in the pod spec; they are not set by
+# default because OpenShift's restricted SCCs reject UIDs outside the
+# namespace's range.
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious
   # choice for the user. This also increases chances charts run on environments with little
