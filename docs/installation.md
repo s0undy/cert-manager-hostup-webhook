@@ -117,7 +117,7 @@ delete it before upgrading:
 kubectl -n cert-manager delete deployment cert-manager-hostup-webhook
 helm upgrade cert-manager-hostup-webhook \
   s0undy/cert-manager-hostup-webhook --namespace cert-manager \
-  --reuse-values
+  --reset-then-reuse-values
 ```
 
 Challenges are not solved until the new pod is ready; cert-manager retries
