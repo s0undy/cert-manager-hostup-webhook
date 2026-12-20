@@ -14,6 +14,7 @@ metadata:
   labels:
     {{- include "cert-manager-hostup-webhook.labels" . | nindent 4 }}
 ---
+{{- if .Values.rbac.webhookAuthReader.enabled }}
 # Grant the webhook permission to read the ConfigMap containing the Kubernetes
 # apiserver's requestheader-ca-certificate.
 # This ConfigMap is automatically created by the Kubernetes apiserver.
@@ -33,7 +34,9 @@ subjects:
     kind: ServiceAccount
     name: {{ include "cert-manager-hostup-webhook.fullname" . }}
     namespace: {{ .Release.Namespace }}
+{{- end }}
 ---
+{{- if .Values.rbac.authDelegator.enabled }}
 # apiserver gets the auth-delegator role to delegate auth decisions to
 # the core apiserver
 apiVersion: rbac.authorization.k8s.io/v1
@@ -51,7 +54,9 @@ subjects:
     kind: ServiceAccount
     name: {{ include "cert-manager-hostup-webhook.fullname" . }}
     namespace: {{ .Release.Namespace }}
+{{- end }}
 ---
+{{- if .Values.rbac.domainSolver.enabled }}
 # Grant cert-manager permission to validate using our apiserver
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -82,6 +87,8 @@ subjects:
     kind: ServiceAccount
     name: {{ .Values.certManager.serviceAccountName }}
     namespace: {{ .Values.certManager.namespace }}
+{{- end }}
+{{- if .Values.rbac.secretReader.enabled }}
 {{- $labels := include "cert-manager-hostup-webhook.labels" . }}
 {{- $fullname := include "cert-manager-hostup-webhook.fullname" . }}
 {{- $name := printf "%s:secret-reader" $fullname }}
@@ -139,5 +146,6 @@ roleRef:
   kind: Role
   name: {{ $name }}
 {{ $subjects }}
+{{- end }}
 {{- end }}
 {{- end }}

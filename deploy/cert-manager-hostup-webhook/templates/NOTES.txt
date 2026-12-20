@@ -12,6 +12,8 @@ Next steps:
        create secret generic {{ $secret }} \
        --from-literal=api-key='<HOSTUP_API_KEY>'
 
+{{- if .Values.rbac.secretReader.enabled }}
+
    The webhook may only read Secrets named in secretNames:
    {{ join ", " .Values.secretNames }},
 {{- if .Values.clusterWideSecretAccess }}
@@ -19,6 +21,7 @@ Next steps:
 {{- else }}
    in the namespaces in secretNamespaces:
    {{ join ", " (.Values.secretNamespaces | default (list .Values.certManager.namespace)) }}.
+{{- end }}
 {{- end }}
 
 2. Add the solver to an Issuer or ClusterIssuer:
