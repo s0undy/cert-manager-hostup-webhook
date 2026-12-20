@@ -11,7 +11,7 @@
 [license-badge]: https://img.shields.io/badge/license-Apache--2.0-blue
 
 > [!NOTE]
-> The latest version is **v0.2.1**.
+> The latest version is **v0.3.0**.
 
 An [ACME DNS01](https://cert-manager.io/docs/configuration/acme/dns01/)
 webhook solver for [cert-manager](https://cert-manager.io) that publishes
