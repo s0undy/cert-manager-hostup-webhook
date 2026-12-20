@@ -24,6 +24,10 @@ spec:
       labels:
         {{- include "cert-manager-hostup-webhook.selectorLabels" . | nindent 8 }}
     spec:
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       serviceAccountName: {{ include "cert-manager-hostup-webhook.fullname" . }}
       securityContext:
         runAsNonRoot: true

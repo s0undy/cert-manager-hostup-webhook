@@ -34,6 +34,7 @@ its SOA lookup), so it must match the zone's name in Hostup.
 | `image.repository` | `git.josefssonit.se/s0undy/cert-manager-hostup-webhook` | Image to run. |
 | `image.tag` | `""` | Image tag; defaults to the chart's `appVersion`. |
 | `image.pullPolicy` | `IfNotPresent` | |
+| `image.pullSecrets` | `[]` | Secrets for pulling from a private registry, such as `[{name: my-registry}]`. They must exist in the release's namespace. |
 | `service.type` / `service.port` | `ClusterIP` / `443` | Service cert-manager reaches the webhook through. The container listens on 8443. |
 | `resources` | `{}` | Pod resources. |
 | `nodeSelector`, `tolerations`, `affinity` | empty | Pod scheduling. |
