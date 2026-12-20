@@ -65,3 +65,23 @@ nodeSelector: {}
 tolerations: []
 
 affinity: {}
+
+# Turn these off only where the objects are managed outside the chart, for
+# example because the deploying identity may not create them. The webhook
+# does not work without them; docs/configuration.md lists what must exist.
+apiService:
+  enabled: true
+
+rbac:
+  # ClusterRoleBinding to system:auth-delegator.
+  authDelegator:
+    enabled: true
+  # RoleBinding in kube-system to extension-apiserver-authentication-reader.
+  webhookAuthReader:
+    enabled: true
+  # ClusterRole and ClusterRoleBinding that let cert-manager call the webhook.
+  domainSolver:
+    enabled: true
+  # Roles (or ClusterRole) and bindings for reading secretNames.
+  secretReader:
+    enabled: true
