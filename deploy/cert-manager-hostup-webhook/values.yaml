@@ -44,6 +44,12 @@ image:
 nameOverride: ""
 fullnameOverride: ""
 
+# Annotations for the pod, the Service and the ServiceAccount, for example
+# for Prometheus scraping, a service mesh or cloud workload identity.
+podAnnotations: {}
+serviceAnnotations: {}
+serviceAccountAnnotations: {}
+
 service:
   type: ClusterIP
   port: 443

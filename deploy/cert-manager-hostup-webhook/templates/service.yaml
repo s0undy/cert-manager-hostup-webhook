@@ -8,6 +8,10 @@ kind: Service
 metadata:
   name: {{ include "cert-manager-hostup-webhook.fullname" . }}
   namespace: {{ .Release.Namespace | quote }}
+  {{- with .Values.serviceAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   labels:
     app: {{ include "cert-manager-hostup-webhook.name" . }}
     chart: {{ include "cert-manager-hostup-webhook.chart" . }}
