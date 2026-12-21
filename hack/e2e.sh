@@ -4,6 +4,9 @@
 # the real Hostup API. Needs TEST_ZONE_NAME (e.g. example.com.), the API key
 # Secret in testdata/hostup/secret.yaml, and docker, kind, kubectl, helm,
 # curl and jq. The cluster is deleted afterwards, also on failure.
+#
+# Set TEST_CNAME_DOMAIN to also issue a certificate for a domain whose
+# _acme-challenge is CNAMEd into the test zone; see docs/development.md.
 set -euo pipefail
 
 CERT_MANAGER_VERSION=v1.22.0
@@ -13,6 +16,8 @@ api=https://cloud.hostup.se/api/v2
 
 : "${TEST_ZONE_NAME:?set TEST_ZONE_NAME, e.g. example.com.}"
 zone=${TEST_ZONE_NAME%.}
+cname_domain=${TEST_CNAME_DOMAIN:-}
+cname_domain=${cname_domain%.}
 secret_file=testdata/hostup/secret.yaml
 
 cd "$(dirname "$0")/.."
@@ -76,6 +81,7 @@ helm install cert-manager-hostup-webhook deploy/cert-manager-hostup-webhook \
 group=$(helm get values cert-manager-hostup-webhook -n cert-manager -a \
 	-o json | jq -r .groupName)
 
+# issuer <name> <secret> [cnameStrategy]
 issuer() {
 	cat <<EOF
 apiVersion: cert-manager.io/v1
@@ -89,6 +95,7 @@ spec:
       name: $1-account
     solvers:
       - dns01:
+          cnameStrategy: ${3:-None}
           webhook:
             groupName: $group
             solverName: hostup
@@ -120,6 +127,16 @@ EOF
 	done
 }
 
+# issue <name> <issuer> <dnsName...> waits until the certificate is issued.
+issue() {
+	certificate "$@" | kubectl apply -f -
+	kubectl wait --for=condition=Ready --timeout 5m "certificate/$1" || {
+		kubectl describe "certificate/$1" || true
+		kubectl describe challenges -A || true
+		fail "certificate $1 did not become Ready"
+	}
+}
+
 {
 	issuer letsencrypt-staging hostup-api-key
 	echo ---
@@ -129,11 +146,22 @@ kubectl wait --for=condition=Ready --timeout 2m \
 	clusterissuer/letsencrypt-staging clusterissuer/letsencrypt-staging-invalid
 
 log "issuing a certificate for $zone and *.$zone"
-certificate e2e letsencrypt-staging "$zone" "*.$zone" | kubectl apply -f -
-if ! kubectl wait --for=condition=Ready --timeout 5m certificate/e2e; then
-	kubectl describe certificate/e2e || true
-	kubectl describe challenges -A || true
-	fail "certificate did not become Ready"
+issue e2e letsencrypt-staging "$zone" "*.$zone"
+
+if [ -n "$cname_domain" ]; then
+	log "issuing a certificate for $cname_domain, following its CNAME"
+	issuer letsencrypt-staging-follow hostup-api-key Follow |
+		kubectl apply -f -
+	kubectl wait --for=condition=Ready --timeout 2m \
+		clusterissuer/letsencrypt-staging-follow
+	issue e2e-cname letsencrypt-staging-follow "$cname_domain"
+	present=$(kubectl -n cert-manager logs \
+		deploy/cert-manager-hostup-webhook |
+		grep -F "Present created the TXT record" |
+		grep -F "dnsName=\"$cname_domain\" zone=\"$zone.\"") ||
+		fail "no record for $cname_domain was created in $zone"
+	! grep -qF "fqdn=\"_acme-challenge.$cname_domain.\"" <<<"$present" ||
+		fail "the CNAME at _acme-challenge.$cname_domain was not followed"
 fi
 
 no_challenges() {
@@ -141,7 +169,7 @@ no_challenges() {
 }
 wait_until 120 "the challenges to be cleaned up" no_challenges
 
-log "checking that no _acme-challenge record is left in $zone"
+log "checking that no _acme-challenge TXT record is left in $zone"
 hostup() {
 	local key
 	key=$(kubectl -n cert-manager get secret hostup-api-key \
@@ -150,8 +178,8 @@ hostup() {
 }
 zone_id=$(hostup "/dns-zones?name=$zone" | jq -er '.data[0].id')
 leftovers=$(hostup "/dns-zones/$zone_id/records" |
-	jq -r '.records[] | select(.name | startswith("_acme-challenge"))
-		| "\(.type) \(.name)"')
+	jq -r '.records[] | select(.type == "TXT")
+		| select(.name | startswith("_acme-challenge")) | .name')
 [ -z "$leftovers" ] || fail "records left in $zone:"$'\n'"$leftovers"
 
 log "checking that an invalid key surfaces 401 with a requestId"

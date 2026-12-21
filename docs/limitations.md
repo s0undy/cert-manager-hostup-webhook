@@ -37,7 +37,8 @@ if the domain is delegated to Hostup's nameservers; see
 The zone is looked up by the zone cert-manager resolves, which works when
 the Hostup zone is the registered domain; a certificate for the apex plus
 its wildcard is part of the end-to-end test. Not tested against the live
-API yet ([#31](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/31)):
+API yet ([#31](https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/31);
+see [how to test them](development.md#testing-other-zone-layouts)):
 
 - internationalised (IDN) domains: cert-manager passes punycode, and
   Hostup says zone lookups accept both punycode and Unicode,
