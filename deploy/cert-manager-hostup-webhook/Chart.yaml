@@ -3,4 +3,4 @@ appVersion: "latest"
 description: cert-manager ACME DNS01 webhook solver for Hostup
 icon: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/raw/branch/main/docs/assets/logo.png
 name: cert-manager-hostup-webhook
-version: 0.3.0
+version: 0.3.1
