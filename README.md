@@ -1,8 +1,14 @@
+<div align="center">
+
+<img src="docs/assets/logo.png" align="center" width="200px" height="200px"/>
+
 # cert-manager - Hostup Webhook
 
 [![CI][ci-badge]][ci]
 [![Documentation][docs-badge]][docs]
 [![License: Apache-2.0][license-badge]](LICENSE)
+
+</div>
 
 [ci-badge]: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/actions/workflows/ci.yml/badge.svg?branch=main
 [ci]: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/actions?workflow=ci.yml
@@ -12,6 +18,10 @@
 
 > [!NOTE]
 > The latest version is **v0.3.0**.
+
+> [!IMPORTANT]
+> This is an independent community project. Neither the project nor its
+> author is affiliated with, endorsed by, or sponsored by Hostup.
 
 An [ACME DNS01](https://cert-manager.io/docs/configuration/acme/dns01/)
 webhook solver for [cert-manager](https://cert-manager.io) that publishes
