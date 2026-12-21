@@ -2,7 +2,7 @@
 
 ## cert-manager
 
-The webhook is built and tested against **cert-manager v1.21.3**.
+The webhook is built and tested against **cert-manager v1.22.0**.
 Installation is described in the
 [cert-manager documentation](https://cert-manager.io/docs/installation/).
 
