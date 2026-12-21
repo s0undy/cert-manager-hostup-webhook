@@ -190,7 +190,7 @@ Three layers, from cheapest to most realistic:
    It then issues a Let's Encrypt staging certificate for the zone apex
    and its wildcard (two TXT records with the same name at once) and
    checks that:
-   - no `_acme-challenge` record is left in the zone afterwards;
+   - no `_acme-challenge` TXT record is left in the zone afterwards;
    - an invalid key surfaces `401 unauthorized` with a `requestId` on the
      Challenge;
    - the webhook logs contain no `sk_live`/`sk_test`, and do contain the
@@ -199,7 +199,8 @@ Three layers, from cheapest to most realistic:
    The cluster is deleted afterwards, also on failure. It needs what the
    conformance tests need (`TEST_ZONE_NAME`, `testdata/hostup/secret.yaml`)
    plus docker, kind, kubectl, helm, curl and jq. Not run in CI: the
-   runners have no kind.
+   runners have no kind. Other zone layouts are covered on request; see
+   [Testing other zone layouts](#testing-other-zone-layouts).
 
 Results for v0.1.1 on `josefssonit.eu` (Hostup nameservers):
 
@@ -236,5 +237,48 @@ The suite creates and deletes records under
 Delete leftovers by hand before the next run.
 
 In CI, run the Conformance workflow from the repository's Actions tab.
+
+## Testing other zone layouts
+
+These need a domain or record set up by hand, so no test runs them by
+default ([#31][issue-31]). The key in `testdata/hostup/secret.yaml` must be
+allowed to manage the zone under test, and the zone must be served by
+Hostup.
+
+**Internationalised (IDN) zone:** give the name in punycode, the form
+cert-manager passes to the webhook.
+
+```shell
+TEST_ZONE_NAME=xn--rksmrgs-5wao1o.se. make e2e
+```
+
+**Zone for a subdomain:** give the subdomain's own zone. Its parent must
+delegate it to Hostup's nameservers.
+
+```shell
+TEST_ZONE_NAME=sub.example.com. make e2e
+```
+
+`make conformance` takes the same `TEST_ZONE_NAME` values.
+
+**CNAME into a Hostup zone** (`cnameStrategy: Follow`): create this record
+by hand, preferably in a zone the key cannot manage:
+
+```text
+_acme-challenge.app.example.org.  CNAME  _acme-challenge.app.example.com.
+```
+
+It must be an explicit record: since v1.22, cert-manager does not follow a
+CNAME that comes from a wildcard. Keep the target's name starting with
+`_acme-challenge`, which is what the check for leftover records looks for.
+Then name the domain the certificate is for:
+
+```shell
+TEST_ZONE_NAME=example.com. TEST_CNAME_DOMAIN=app.example.org make e2e
+```
+
+On top of the usual checks, this issues a certificate for
+`app.example.org` and checks in the webhook's log that the challenge record
+was created in `example.com`, at the CNAME's target.
 
 [issue-31]: https://git.josefssonit.se/s0undy/cert-manager-hostup-webhook/issues/31
